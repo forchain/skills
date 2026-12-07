@@ -13,6 +13,7 @@ This repository stores personal skills for Codex and other agent runtimes.
 | `git-period-report` | Generate weekly, monthly, or custom-period reports from Git history and final-state diffs. |
 | `hermes-gateway-repair` | Script-first watchdog, repair tool, and self-upgrading workflow for Hermes Agent gateway startup, mirror, and launchd failures. |
 | `link-agents-skills` | Symlink universal agent skills from standard hub (`~/.agents/skills`) to agent directories with conflict resolution. |
+| `mhtml-to-markdown` | Convert Weibo articles saved as .mhtml or .mht to Markdown with local images. |
 | `pr-tag-release` | Automate PR merge tagging (`v<Major>.<Merged_PR_Count>.<commits>`), GitHub Releases, and legacy tag overwrite. |
 | `repair-git-history` | Audit and safely repair Git identities, messages, tags, and release history. |
 <!-- SKILLS_TABLE_END -->
