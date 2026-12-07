@@ -1,0 +1,4 @@
+interface:
+  display_name: "MHTML to Markdown"
+  short_description: "Convert saved Weibo articles to Markdown"
+  default_prompt: "Use $mhtml-to-markdown to convert this saved Weibo article to Markdown and extract its images."
