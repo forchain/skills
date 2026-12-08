@@ -30,6 +30,10 @@ def load_config(path: Path) -> tuple[dict | None, list[str]]:
 def validate(data: dict) -> list[str]:
     missing: list[str] = []
 
+    workbench = data.get("workbench")
+    if workbench is not None and not is_text(workbench):
+        missing.append("workbench (must be text or omitted)")
+
     branches = data.get("branches")
     if not isinstance(branches, dict):
         missing.append("branches (object with source and target)")

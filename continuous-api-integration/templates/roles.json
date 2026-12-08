@@ -1,6 +1,7 @@
 {
   "workflow": "api-integration",
   "description": "",
+  "workbench": "orca",
   "branches": {
     "source": "",
     "target": ""

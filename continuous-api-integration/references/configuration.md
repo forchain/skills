@@ -8,6 +8,7 @@ The workflow is configured per project in `workflows/<name>/roles.json`. Create 
 | --- | --- | --- |
 | `workflow` | no | Workflow name; match the directory name when set. |
 | `description` | no | One-line goal for this project's integration. |
+| `workbench` | no | Fallback adapter when auto-detection fails: `orca` or `herdr`. Default `orca`. Auto-detection wins; see `references/workbenches.md`. |
 | `branches.source` | yes | Prototype/source branch that receives new work. |
 | `branches.target` | yes | Integration/target branch that the pipeline keeps aligned. |
 | `state.baselineFile` | no | Path for patrol baselines. Default `workflows/<name>/.state/baseline.json`. Keep it out of version control. |
@@ -44,6 +45,7 @@ Do not fill gaps with guesses, defaults other than `host: local`, or values copi
 {
   "workflow": "api-integration",
   "description": "Keep the integration branch aligned with the prototype, replace mocks with real APIs, and merge only after full regression.",
+  "workbench": "orca",
   "branches": {
     "source": "prototype",
     "target": "integration"
@@ -92,6 +94,7 @@ Do not fill gaps with guesses, defaults other than `host: local`, or values copi
 ## Notes
 
 - `<name>` is the workflow directory name passed to `--workflow`; it defaults to `api-integration`.
+- `workbench` is only a fallback. The skill detects `HERDR_ENV=1` or Orca environment markers first, and uses `orca` when neither is present and no value is configured.
 - Add the state directory to the target project's `.gitignore`.
 - If the project uses protected target branches, record how the team expects updates to land; never bypass protection.
 - The configuration belongs to the target project, not to this skill. Do not commit project-specific values here.

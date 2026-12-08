@@ -7,10 +7,10 @@ This repository stores personal skills for Codex and other agent runtimes.
 <!-- SKILLS_TABLE_START -->
 | Skill | Purpose |
 | --- | --- |
-| `api-integration-orchestrator` | Continuously integrate a source branch into a target branch with patrolled rebase, API/E2E gating, live PR updates, and squash merge. |
 | `blackbox-acceptance-gate` | Gate changes through approved criteria, isolated black-box testing, verifiable evidence, and a traceable verdict. |
 | `caddy-cloudflare-deploy` | Deploy a dockerized app behind an existing Caddy + Cloudflare on a jump-host VPS, with staged end-to-end verification. |
 | `career-agent` | Maintain career memory and generate grounded job-search materials. |
+| `continuous-api-integration` | Continuously integrate a source branch into a target branch with patrolled rebase, API/E2E gating, live PR updates, and squash merge, dispatching through Orca, Herdr, or a configured workbench. |
 | `git-period-report` | Generate weekly, monthly, or custom-period reports from Git history and final-state diffs. |
 | `hermes-gateway-repair` | Script-first watchdog, repair tool, and self-upgrading workflow for Hermes Agent gateway startup, mirror, and launchd failures. |
 | `link-agents-skills` | Symlink universal agent skills from standard hub (`~/.agents/skills`) to agent directories with conflict resolution. |
