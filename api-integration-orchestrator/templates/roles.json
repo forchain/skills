@@ -1,0 +1,46 @@
+{
+  "workflow": "api-integration",
+  "description": "",
+  "branches": {
+    "source": "",
+    "target": ""
+  },
+  "state": {
+    "baselineFile": "workflows/api-integration/.state/baseline.json"
+  },
+  "roles": {
+    "orchestrator": {
+      "label": "Dispatch, gates, and reporting",
+      "host": "local",
+      "harness": "",
+      "model": "",
+      "effort": "",
+      "skills": ["/orchestration"]
+    },
+    "inspector": {
+      "label": "Hourly branch and PR patrol",
+      "host": "local",
+      "harness": "",
+      "model": "",
+      "effort": "",
+      "skills": [],
+      "keepOpen": true
+    },
+    "developer": {
+      "label": "Rebase, API integration, and fixes",
+      "host": "local",
+      "harness": "",
+      "model": "",
+      "effort": "",
+      "skills": []
+    },
+    "tester_pr": {
+      "label": "E2E, checks, regression, PR, and merge",
+      "host": "local",
+      "harness": "",
+      "model": "",
+      "effort": "",
+      "skills": ["/pr"]
+    }
+  }
+}
