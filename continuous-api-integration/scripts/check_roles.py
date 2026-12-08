@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import sys
 from pathlib import Path
@@ -34,6 +35,17 @@ def validate(data: dict) -> list[str]:
     if workbench is not None and not is_text(workbench):
         missing.append("workbench (must be text or omitted)")
 
+    pipeline = data.get("pipeline")
+    if pipeline is not None:
+        if not isinstance(pipeline, dict):
+            missing.append("pipeline (object)")
+        else:
+            mode = pipeline.get("apiIntegration")
+            if mode is not None and mode not in ("required", "skip"):
+                missing.append(
+                    'pipeline.apiIntegration (must be "required" or "skip")'
+                )
+
     branches = data.get("branches")
     if not isinstance(branches, dict):
         missing.append("branches (object with source and target)")
@@ -64,6 +76,19 @@ def validate(data: dict) -> list[str]:
         ):
             missing.append(f"roles.{name}.skills (must be a list of strings)")
 
+    for name in roles:
+        if name in REQUIRED_ROLES:
+            continue
+        suggestion = difflib.get_close_matches(name, REQUIRED_ROLES, n=1, cutoff=0.5)
+        detail = (
+            f'unknown role; did you mean "{suggestion[0]}"?'
+            if suggestion
+            else "unknown role"
+        )
+        missing.append(
+            f"roles.{name} ({detail} Canonical roles: {', '.join(REQUIRED_ROLES)})"
+        )
+
     return missing
 
 
@@ -84,6 +109,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"roles.json is not ready: {path}", file=sys.stderr)
         for error in errors:
             print(f"  - {error}", file=sys.stderr)
+        print(
+            "Required: branches.source, branches.target; "
+            "roles.{orchestrator,inspector,developer,tester_pr}.{harness,model,effort}; "
+            "host defaults to local.",
+            file=sys.stderr,
+        )
+        print(
+            "Ask once for every missing value above, then re-run this check.",
+            file=sys.stderr,
+        )
         return 1
 
     print(f"roles.json is complete: {path}")
