@@ -111,6 +111,7 @@ The model IDs above are examples from one host. Confirm them on the target host 
 - `model` and `effort` come from `orca agent models --agent <harness>` on the role's host. `effort` is model-specific.
 - `pipeline.apiIntegration: "skip"` suits a feature-only branch that must stay aligned with the target without integrating unrelated APIs; the branch's own E2E still runs. Use a separate `<name>` workflow config for a branch with a different integration scope; the review gate can override the mode for a run.
 - Keep credentials and access tokens out of `roles.json`. The review gate asks the user for database, API, and remote-host access before dispatch.
+- `developer` and `tester_pr` are dispatched into separate worktrees; worktree paths are created per run and are not stored in `roles.json`.
 - `workbench` is only a fallback. The skill detects `HERDR_ENV=1` or Orca environment markers first, and uses `orca` when neither is present and no value is configured.
 - Add the state directory to the target project's `.gitignore`.
 - If the project uses protected target branches, record how the team expects updates to land; never bypass protection.

@@ -25,6 +25,14 @@ When configuration and environment disagree, a needed permission is missing, or 
 
 A conflict, failing check, or merge block after a role is running is work for the pipeline, not a stop condition: dispatch `developer` with the exact failure, then `tester_pr` to retest, and repeat until green. Report and stop only when the loop cannot progress — the same failure repeats with no new information, a permission is missing, or the user must choose.
 
+## Dispatch directive
+
+Every task sent to `developer`, `tester_pr`, or `inspector` starts with this directive; it is part of the task, not advice:
+
+> Report upward immediately. Blocked, failed, red-gated, missing a required tool, package, or permission, timed out, or 10 minutes without progress: stop and report to the orchestrator now — from a worker, `orca orchestration ask --question "<blocker>"`; from a terminal, `orca orchestration send --type escalation --priority high --to <orchestrator handle>`. Name your role, the exact command, the full error, what you tried, and what you need. Report at the moment it happens, and end every task with what changed, the exact commands run and their results, and what remains.
+
+A role with no working upward channel is a dispatch defect; fix the channel before sending work.
+
 ## Context compression
 
 Long sessions accumulate stale transcripts. Before each hourly patrol tick and before a role's first pipeline task, send this compression prompt as a normal instruction. Do not compress on the 10-minute supervision polls.
@@ -102,6 +110,7 @@ Before starting the inspector or dispatching any role, send the user one review 
 - each role's `host`, `harness`, `model`, and `effort`, with its preflight result;
 - the pipeline plan: the steps that run, the `pipeline.apiIntegration` mode, and each external check with its fallback;
 - the permissions the run needs — database access, API credentials, remote-host login, secret files — and which are missing; ask the user which apply when the project does not say;
+- each writing role's worktree path, and the local environment its tests need — tool paths, packages to install, test database or test mode; ask for any value you cannot verify;
 - residual risks and checks you could not verify.
 
 Ask the user to approve or change the plan, and to provide any missing access before dispatch. Write confirmed changes to `roles.json`, re-run the check and preflight, and re-send the plan. Dispatch only after explicit approval. Re-confirm when the plan or permissions change; a routine patrol tick that matches the approved plan proceeds without asking.
@@ -110,7 +119,9 @@ Ask the user to approve or change the plan, and to provide any missing access be
 
 ## 5. Patrol and supervision (inspector)
 
-Keep the inspector in a persistent session (`keepOpen: true`) using the resolved adapter and the preflighted selector (`--worktree path:<project-root>` when it runs on this machine). On every hourly tick:
+The inspector is resident for the whole workflow, not one round. A merge, failure, or quiet tick changes what a tick checks — pipeline supervision or branch patrol — never whether the loop runs. Keep the run's cadence (10 minutes, or hourly) between rounds and compare `origin/<source>` and `origin/<target>` against the baseline on every tick. The loop ends only when the user ends the workflow.
+
+Keep the inspector in a persistent session (`keepOpen: true`) using the resolved adapter and the preflighted selector (`--worktree path:<project-root>` when it runs on this machine). On every patrol tick:
 
 1. Compress context with the prompt in **Context compression**.
 2. `git fetch origin`.
@@ -128,7 +139,7 @@ First run (no baseline): write the current hashes; trigger only if a conflicting
 
 ### Pipeline supervision
 
-While a pipeline run is active — from the first dispatch in step 6 until the merge or stop report — the inspector also polls every 10 minutes. At dispatch time the orchestrator hands it each running role's handle — a terminal handle or dispatch ID on Orca, the role name on Herdr — and its own handle for stall reports.
+While a pipeline run is active — from the first dispatch in step 6 until the orchestrator reports the run idle, normally at the merge report — the inspector also polls every 10 minutes. This poll is a phase of the resident loop. At dispatch time the orchestrator hands it each running role's handle — a terminal handle or dispatch ID on Orca, the role name on Herdr — and its own handle for stall reports.
 
 1. Read the live output of `developer` and `tester_pr`. With Orca terminals, `orca terminal read --terminal <handle> --json`; keep each handle's `nextCursor` and pass it as `--cursor` on the next poll so the read returns only new output. For an Orca worker, use `orca orchestration worker-read --dispatch <dispatch_id>`. Herdr uses `herdr agent read <role> --source recent-unwrapped --lines 120`.
 2. Report a stall to the orchestrator immediately when any of these holds:
@@ -137,11 +148,17 @@ While a pipeline run is active — from the first dispatch in step 6 until the m
    - two consecutive polls return no new output while the status is `running`.
 3. Include the role, its handle, the observed state, the last output lines, and how many consecutive polls it has been idle. Stay silent when the role is progressing.
 
-The orchestrator answers the prompt, sends the missing decision, or, for a silent role, sends a status request; if the role still produces nothing, it stops and reports per **Stop and report**. The inspector owns stall detection; the orchestrator acts on its reports.
+The orchestrator answers the prompt, sends the missing decision, or, for a silent role, sends a status request; if the role still produces nothing, it stops and reports per **Stop and report**. The inspector owns stall detection; the orchestrator acts on its reports. Supervision ends when the orchestrator reports the run idle; the loop then returns to branch patrol at its cadence.
 
 ## 6. Integration pipeline
 
-Dispatch each role with the `harness`, `model`, and `effort` verified in step 3 and the plan the user approved. Send the compression prompt before a role's first task. Run roles in order and do not advance past a failing gate; the **Failure loop** turns it green.
+Dispatch each role with the `harness`, `model`, and `effort` verified in step 3, the **Dispatch directive**, and the plan the user approved. Send the compression prompt before a role's first task. Run roles in order and do not advance past a failing gate; the **Failure loop** turns it green.
+
+### Isolated worktrees
+
+`developer` and `tester_pr` both write to the repo, so each runs in its own worktree at a distinct path (for example `orca worktree create --name <workflow>-developer` and `<workflow>-tester`; on Herdr, `herdr worktree create`). Dispatch each with that selector. Never share one checkout between them: caches, installed dependencies, database fixtures, and uncommitted state from one role corrupt the other's run. The orchestrator and inspector are read-only and may stay on the project root.
+
+Git allows a branch in only one worktree at a time, so `tester_pr` tests the pushed commit in its own worktree with a detached checkout of `origin/<target>` and pushes its fixes with `git push origin HEAD:<target> --force-with-lease`. The pushed PR branch is the only state the roles share.
 
 Every task sent to `developer` includes this directive:
 
@@ -161,13 +178,19 @@ Every task sent to `developer` includes this directive:
 
 3. **Create the PR** (`/pr`, `tester_pr`). As soon as the initial development is complete, push the branch and open the PR — before E2E, smoke, CI, static checks, or regression. Use the `/pr` skill when available. Every later fix goes to this same PR; never wait until the end to open it. The PR is the user's live heartbeat for telling whether the pipeline is advancing or interrupted.
 
-4. **E2E, smoke, CI, static checks, guardrails** (`tester_pr`; `developer` fixes). Add and run E2E tests for the source branch's own features. Run the project's checks. For an external test site or required secret that is unavailable (for example HTTP 410 or a missing `.secrets/...` file), record it as an unavailable external check, keep the local suite green, and report the gap — do not treat it as a hard gate or a pass. Commit and push every fix to the same PR immediately with `--force-with-lease` — never plain `--force`, and never leave commits only local.
+4. **E2E, smoke, CI, static checks, guardrails** (`tester_pr`; `developer` fixes). Add and run E2E tests for the source branch's own features. Run the project's checks, and run every suite with the environment the project documents for it — test database mode, test env vars, browser binary. Commit and push every fix to the same PR immediately with `--force-with-lease` — never plain `--force`, and never leave commits only local.
+
+   **External gap — exact scope.** Only two things qualify: a remote service that is unreachable or answers with a terminal error (for example HTTP 410), and a credential or secret the user or project must supply that is absent after following the project's documented secret path. Record it, keep the local suite green, and report it as a recorded gap, not a pass.
+
+   Local shortfalls are resolved locally, not recorded as external gaps: a missing package or browser runtime, a tool absent from `PATH`, a stale tool path in project docs, or an unset test environment variable. Locate, install, or set it, then run the suite. A documented absolute path (such as a Playwright install path) and a documented env var (such as a test-DB flag) are references to resolve: when the path is missing, install the tool; when a test mode is documented, use it for the required suite. If installation fails, stop per **Stop and report**.
 
 5. **Full regression and merge** (`tester_pr`; `developer` fixes). Run the full regression suite; push every fix to the same PR immediately. Resolve guardrail blocks or conflicts until GitHub reports `MERGEABLE`. Merge only when all gates pass:
 
-   - E2E, smoke, CI, static, and guardrail checks green, with unavailable external checks recorded;
+   - E2E, smoke, CI, static, and guardrail checks green, with external gaps recorded;
    - PR `MERGEABLE`;
    - full regression green.
+
+   A gate is green only with evidence: the exact command, its pass/fail counts, and the environment used (test database mode, browser binary). `skipped`, `not run`, and a run made before the last fix do not count. The merge report cites every gate this way.
 
    Then squash merge:
 
@@ -185,14 +208,16 @@ Every task sent to `developer` includes this directive:
 | Config | `check_roles.py` exits 0 |
 | Preflight | each role's agent, model, and effort verified on its host |
 | Review | user approved the plan and supplied missing access |
-| Patrol | baseline updated, orchestrator notified |
-| Supervision | running roles polled every 10 min; stalls reported immediately |
+| Patrol | baseline updated, orchestrator notified; loop re-armed after every round |
+| Supervision | running roles polled every 10 min; stalls reported immediately; resident across merges |
+| Dispatch | every task carries the report directive; terminal prompts sent with `--enter` and confirmed submitted |
+| Worktrees | `developer` and `tester_pr` run on separate paths |
 | Rebase | linear history, conflicts resolved |
 | API/initial dev | `apiIntegration` mode honored |
 | PR | opened after initial development; every fix pushed live |
-| E2E/checks | E2E passing; smoke/CI/static/guardrail green; external gaps recorded |
+| E2E/checks | E2E passing; smoke/CI/static/guardrail green; external gaps recorded; local tooling found or installed |
 | Mergeable | PR `MERGEABLE` |
-| Merge | full regression green |
+| Merge | full regression green; every gate cites command, counts, and environment |
 
 ## Red flags — stop
 
@@ -210,10 +235,17 @@ Every task sent to `developer` includes this directive:
 - Dispatching work that needs database, API, or remote-login access without asking the user for it.
 - Embedding credentials in `roles.json`, a task spec, or a commit.
 - Patrol ticks or a role's first dispatch without the compression prompt.
+- Dispatching a role without the report directive, or with no working upward channel.
+- Sending a terminal prompt without `--enter`; text sitting in the composer is not a dispatched task.
 - Skipping the 10-minute supervision poll while a pipeline runs.
 - Waiting for a role to self-report a stall instead of reading its output.
+- Stopping the inspector's loop after a merge, a failure, or a quiet tick.
+- Sharing one worktree between `developer` and `tester_pr`.
 - Stopping conflict resolution because there are many conflicts.
-- Treating an unavailable external test dependency as a hard failure or as a pass.
+- Treating a missing local package, browser runtime, `PATH` entry, stale tool path, or unset test env var as an external gap.
+- Running a required suite without the project's documented test mode (for example a test database).
+- Treating an external gap as a hard failure or as a pass.
+- Merging with a gate marked `skipped`, `not run`, or verified before the last fix.
 - Treating a silent patrol tick as a failure.
 - Waiting until E2E, checks, or regression finish to open the PR.
 - Opening a new PR for a later fix instead of pushing to the open one.
