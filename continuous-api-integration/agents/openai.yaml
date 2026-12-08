@@ -1,0 +1,4 @@
+interface:
+  display_name: "API Integration Orchestrator"
+  short_description: "Patrol, rebase, integrate, verify, and squash-merge branches"
+  default_prompt: "Use $continuous-api-integration to resolve the current workbench, validate workflows/<name>/roles.json, run the hourly patrol, and gate source-to-target integration through rebase, API/E2E checks, live PR updates, and squash merge."
