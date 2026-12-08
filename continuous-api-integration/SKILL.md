@@ -1,7 +1,7 @@
 ---
 name: continuous-api-integration
 description: "Use when a project maintains a prototype or source branch that must be continuously integrated into a target branch, or when the project defines `workflows/<name>/roles.json` and expects recurring multi-agent orchestration. Also use when asked to automate branch sync, mock-to-real API integration, E2E/regression gating, live PR updates, or squash-merge gating across branches, including when running under Orca, Herdr, or another agent workbench."
-summary: "Continuously integrate a source branch into a target branch with patrolled rebase, API/E2E gating, live PR updates, and squash merge, dispatching through Orca, Herdr, or a configured workbench."
+summary: "Continuously integrate a source branch into a target branch with patrolled rebase, API/E2E gating, an early PR kept updated with every fix, and squash merge, dispatching through Orca, Herdr, or a configured workbench."
 ---
 
 # API Integration Orchestrator
@@ -11,8 +11,8 @@ Run a recurring, multi-role integration loop for a project that develops on a so
 ## Roles
 
 - **Orchestrator** — you, the current agent. Owns workbench resolution, configuration checks, gating, dispatch, and reporting. Do not do role work inline when a configured role can do it.
-- **Inspector** — persistent session that watches the source/target branches and open PRs on a schedule.
-- **Developer** — linear rebase and conflict resolution, mock-to-real API integration, and fixes for failures.
+- **Inspector** — persistent session that watches the source/target branches and open PRs on an hourly schedule, and polls running `developer`/`tester_pr` roles every 10 minutes for stalls.
+- **Developer** — linear rebase and conflict resolution, mock-to-real API integration, and fixes for failures. It resolves conflicts directly and does not wait for confirmation.
 - **Tester/PR (`tester_pr`)** — E2E, smoke, static checks, guardrails, full regression, PR updates, and merge execution.
 
 The resolved workbench adapter decides how roles are started, prompted, waited on, and read. Apply each role's configured `host`, `harness`, `model`, `effort`, and `skills`.
@@ -27,7 +27,7 @@ A conflict, failing check, or merge block after a role is running is work for th
 
 ## Context compression
 
-Long sessions accumulate stale transcripts. Before each patrol tick and before a role's first pipeline task, send this compression prompt as a normal instruction:
+Long sessions accumulate stale transcripts. Before each hourly patrol tick and before a role's first pipeline task, send this compression prompt as a normal instruction. Do not compress on the 10-minute supervision polls.
 
 > Compress your context now. Keep only the approved plan, resolved role settings, baseline commit hashes, open PRs and their gate states, and unresolved failures. Drop transcripts, tool output, and resolved detail.
 
@@ -108,7 +108,7 @@ Ask the user to approve or change the plan, and to provide any missing access be
 
 **Complete when:** the user has approved the plan in this conversation.
 
-## 5. Patrol (inspector)
+## 5. Patrol and supervision (inspector)
 
 Keep the inspector in a persistent session (`keepOpen: true`) using the resolved adapter and the preflighted selector (`--worktree path:<project-root>` when it runs on this machine). On every hourly tick:
 
@@ -126,9 +126,26 @@ Trigger the pipeline when either branch hash changed **or** any PR reports `CONF
 
 First run (no baseline): write the current hashes; trigger only if a conflicting PR exists.
 
+### Pipeline supervision
+
+While a pipeline run is active — from the first dispatch in step 6 until the merge or stop report — the inspector also polls every 10 minutes. At dispatch time the orchestrator hands it each running role's handle — a terminal handle or dispatch ID on Orca, the role name on Herdr — and its own handle for stall reports.
+
+1. Read the live output of `developer` and `tester_pr`. With Orca terminals, `orca terminal read --terminal <handle> --json`; keep each handle's `nextCursor` and pass it as `--cursor` on the next poll so the read returns only new output. For an Orca worker, use `orca orchestration worker-read --dispatch <dispatch_id>`. Herdr uses `herdr agent read <role> --source recent-unwrapped --lines 120`.
+2. Report a stall to the orchestrator immediately when any of these holds:
+   - the role is idle at a confirmation or question prompt;
+   - the terminal status is `exited` and the role has not reported completion;
+   - two consecutive polls return no new output while the status is `running`.
+3. Include the role, its handle, the observed state, the last output lines, and how many consecutive polls it has been idle. Stay silent when the role is progressing.
+
+The orchestrator answers the prompt, sends the missing decision, or, for a silent role, sends a status request; if the role still produces nothing, it stops and reports per **Stop and report**. The inspector owns stall detection; the orchestrator acts on its reports.
+
 ## 6. Integration pipeline
 
 Dispatch each role with the `harness`, `model`, and `effort` verified in step 3 and the plan the user approved. Send the compression prompt before a role's first task. Run roles in order and do not advance past a failing gate; the **Failure loop** turns it green.
+
+Every task sent to `developer` includes this directive:
+
+> Resolve every conflict directly. Do not stop or wait for confirmation because there are many conflicts, the rebase is long, or resolution is tedious. Stop conflict resolution only when a required permission is missing or the same error repeats with no new information; then report the exact blocker and what you tried. Once the PR exists, push every completed fix to its branch immediately; never leave it local.
 
 1. **Linear rebase** (developer). Bring `<target>` up to date by rebasing its commits onto `origin/<source>`:
 
@@ -140,15 +157,15 @@ Dispatch each role with the `harness`, `model`, and `effort` verified in step 3 
 
    Resolve every conflict; keep history linear with no merge commits. If the target branch is protected, report the block; do not bypass it.
 
-2. **API integration and E2E** (`developer`, then `tester_pr`). When `pipeline.apiIntegration` is `required`, replace remaining mock APIs with real backend integration. In both modes, add and run E2E tests for the source branch's own features; with `skip`, record that unrelated API integration was intentionally skipped.
+2. **API integration and initial development** (`developer`). When `pipeline.apiIntegration` is `required`, replace remaining mock APIs with real backend integration; with `skip`, record that unrelated API integration was intentionally skipped. This is the initial development.
 
-3. **Smoke, CI, static checks, guardrails** (`tester_pr`). Run the project's checks. For an external test site or required secret that is unavailable (for example HTTP 410 or a missing `.secrets/...` file), record it as an unavailable external check, keep the local suite green, and report the gap — do not treat it as a hard gate or a pass.
+3. **Create the PR** (`/pr`, `tester_pr`). As soon as the initial development is complete, push the branch and open the PR — before E2E, smoke, CI, static checks, or regression. Use the `/pr` skill when available. Every later fix goes to this same PR; never wait until the end to open it. The PR is the user's live heartbeat for telling whether the pipeline is advancing or interrupted.
 
-4. **Live PR update** (`/pr`, `tester_pr`; `developer` fixes). Commit and push continuously with `--force-with-lease` — never plain `--force`, and never leave commits only local. Use the `/pr` skill when available. Resolve guardrail blocks or conflicts until GitHub reports `MERGEABLE`.
+4. **E2E, smoke, CI, static checks, guardrails** (`tester_pr`; `developer` fixes). Add and run E2E tests for the source branch's own features. Run the project's checks. For an external test site or required secret that is unavailable (for example HTTP 410 or a missing `.secrets/...` file), record it as an unavailable external check, keep the local suite green, and report the gap — do not treat it as a hard gate or a pass. Commit and push every fix to the same PR immediately with `--force-with-lease` — never plain `--force`, and never leave commits only local.
 
-5. **Full regression and merge** (`tester_pr`). Run the full regression suite. Merge only when all gates pass:
+5. **Full regression and merge** (`tester_pr`; `developer` fixes). Run the full regression suite; push every fix to the same PR immediately. Resolve guardrail blocks or conflicts until GitHub reports `MERGEABLE`. Merge only when all gates pass:
 
-   - smoke/CI/static/guardrail checks green, with unavailable external checks recorded;
+   - E2E, smoke, CI, static, and guardrail checks green, with unavailable external checks recorded;
    - PR `MERGEABLE`;
    - full regression green.
 
@@ -169,10 +186,12 @@ Dispatch each role with the `harness`, `model`, and `effort` verified in step 3 
 | Preflight | each role's agent, model, and effort verified on its host |
 | Review | user approved the plan and supplied missing access |
 | Patrol | baseline updated, orchestrator notified |
+| Supervision | running roles polled every 10 min; stalls reported immediately |
 | Rebase | linear history, conflicts resolved |
-| API/E2E | `apiIntegration` mode honored, E2E passing |
-| Checks | smoke/CI/static/guardrail green; external gaps recorded |
-| PR | `MERGEABLE`, commits pushed |
+| API/initial dev | `apiIntegration` mode honored |
+| PR | opened after initial development; every fix pushed live |
+| E2E/checks | E2E passing; smoke/CI/static/guardrail green; external gaps recorded |
+| Mergeable | PR `MERGEABLE` |
 | Merge | full regression green |
 
 ## Red flags — stop
@@ -190,9 +209,15 @@ Dispatch each role with the `harness`, `model`, and `effort` verified in step 3 
 - Starting the inspector or dispatching a role before the user approves the review plan.
 - Dispatching work that needs database, API, or remote-login access without asking the user for it.
 - Embedding credentials in `roles.json`, a task spec, or a commit.
-- Patrol ticks or dispatches without the compression prompt.
+- Patrol ticks or a role's first dispatch without the compression prompt.
+- Skipping the 10-minute supervision poll while a pipeline runs.
+- Waiting for a role to self-report a stall instead of reading its output.
+- Stopping conflict resolution because there are many conflicts.
 - Treating an unavailable external test dependency as a hard failure or as a pass.
 - Treating a silent patrol tick as a failure.
+- Waiting until E2E, checks, or regression finish to open the PR.
+- Opening a new PR for a later fix instead of pushing to the open one.
+- Leaving a fix local instead of pushing it to the PR immediately.
 - Merge commits or plain `--force`.
 - Merging before full regression.
 - Hardcoding another project's repo, branches, or models.
