@@ -9,7 +9,7 @@ Resolution is environment first, configuration second, Orca by default:
 
 Run `python3 scripts/detect_workbench.py <project-root> --workflow <name>` to apply this order. If the result is neither `orca` nor `herdr`, stop and ask the user how to dispatch roles; do not silently substitute Orca.
 
-Every adapter must support: start a role, send it a task, wait for completion or blockage, read its result, keep the inspector alive, and tear down only what it created.
+Every adapter must support: start a role, send it a task, wait for completion or blockage, read its result, supervise a running role and report a stall, keep the inspector alive, and tear down only what it created.
 
 ## Orca
 
@@ -25,6 +25,7 @@ Every adapter must support: start a role, send it a task, wait for completion or
 - **Dispatch:** use the `/orchestration` skill (Orca workers), passing the preflighted `--worktree` selector, `--agent`, `--model`, and `--effort`. If it is unavailable, use the equivalent Orca CLI or worker facility; if neither exists, stop and report the gap.
 - **Role settings:** apply `host`, `harness`, `model`, `effort`, and `skills` per role.
 - **Inspector:** keep the worker/session open and trigger the hourly tick with Orca's scheduler or the harness's loop facility, using the preflighted selector.
+- **Supervision:** while a pipeline runs, poll each `developer`/`tester_pr` role every 10 minutes. For a terminal launched with `orca agent launch`, find it with `orca terminal list --worktree <selector> --json` and read it with `orca terminal read --terminal <handle> --json` (or `--screen`); reuse `nextCursor` as `--cursor` to read only new output. For a worker started with `worker-start`, use `orca orchestration worker-read --dispatch <dispatch_id>`; do not read a worker through its terminal, since it may be a chat. A prompt, an `exited` status, or two polls with no new output while the role is still running is a stall. Notify the orchestrator with `orca orchestration send --to dispatch:<id>` for a worker, or `orca terminal send` to the orchestrator's terminal.
 - **Remote host:** launch on the configured `host`; do not assume a local worker is equivalent. A remote `--worktree` reads the catalog where that workspace runs agents (its SSH/WSL host); a paired server needs `--environment <id>` for preflight and `--on <server>` for dispatch.
 
 ## Herdr
@@ -70,14 +71,16 @@ The installed binary is the authority for syntax. Start with `herdr --help`, the
 
 6. **Inspector persistence:** keep the inspector's pane and agent alive, and drive the hourly tick with the harness's loop/scheduler or by prompting it each hour. Keep user focus in the calling pane (`--no-focus`).
 
-7. **Remote host:** run control commands on the intended host with its explicit session. IDs and agent names are scoped to one Herdr server.
+7. **Supervision:** while a pipeline runs, poll each running role every 10 minutes with `herdr agent get <role>` and `herdr agent read <role> --source recent-unwrapped --lines 120`. A blocked prompt, an exited agent, or two polls with no new output while the agent is still running is a stall; notify the orchestrator by prompting the orchestrator's role or pane.
+
+8. **Remote host:** run control commands on the intended host with its explicit session. IDs and agent names are scoped to one Herdr server.
 
 ## Other workbenches
 
 To add an adapter:
 
 1. Define a unique detection signal (environment variable, and/or the `workbench` config fallback) and add it to `scripts/detect_workbench.py` in resolution order.
-2. Document the adapter here with the five capabilities above: start, prompt, wait/read, keep-alive, teardown.
+2. Document the adapter here with the six capabilities above: start, prompt, wait/read, supervise, keep-alive, teardown.
 3. Update the resolution list in `SKILL.md`.
 
 Until an adapter exists, an explicitly configured unknown workbench is a stop condition, not a reason to fall back to Orca.

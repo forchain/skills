@@ -22,7 +22,7 @@
       "skills": ["/orchestration"]
     },
     "inspector": {
-      "label": "Hourly branch and PR patrol",
+      "label": "Hourly patrol and 10-minute pipeline supervision",
       "host": "local",
       "harness": "",
       "model": "",

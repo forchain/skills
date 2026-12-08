@@ -20,7 +20,7 @@ The workflow is configured per project in `workflows/<name>/roles.json`. Create 
 | `roles.<name>.model` | yes | Model name for that role. |
 | `roles.<name>.effort` | yes | Reasoning effort for that role. |
 | `roles.<name>.skills` | no | Skills the role should load, e.g. `["/orchestration"]`. Omit to let the agent decide. |
-| `roles.<name>.keepOpen` | no | Set `true` only for the inspector so its scheduled session persists. |
+| `roles.<name>.keepOpen` | no | Set `true` only for the inspector so its patrol and supervision session persists. |
 
 Required roles: `orchestrator`, `inspector`, `developer`, `tester_pr`. These keys are exact; confirm a shorthand such as `tester` as `tester_pr` before writing it. The validator reports every missing role or field and suggests the closest canonical key for an unknown one.
 
@@ -32,7 +32,7 @@ When validation fails, pause and ask once, in a single message that names every 
 >
 > 1. Which branch is the source (prototype), and which is the target (integration)?
 > 2. For each role — `orchestrator`, `inspector`, `developer`, `tester_pr` — which host, harness, model, and effort should it use? `host` defaults to `local`; list any `skills` to load.
-> 3. Should the inspector stay open for hourly patrol?
+> 3. Should the inspector stay open for hourly patrol and 10-minute pipeline supervision?
 > 4. Should this branch integrate mocks to real APIs, or skip that step (`pipeline.apiIntegration`)?
 
 When the user answers with a shorthand role (`tester`) or a short model (`sol`), confirm the canonical role and look up the provider model ID on the target host with `orca agent models` before writing either value.
@@ -74,7 +74,7 @@ Do not fill gaps with guesses, defaults other than `host: local`, or values copi
       "skills": ["/orchestration"]
     },
     "inspector": {
-      "label": "Hourly branch and PR patrol",
+      "label": "Hourly patrol and 10-minute pipeline supervision",
       "host": "local",
       "harness": "codebuddy",
       "model": "default",
