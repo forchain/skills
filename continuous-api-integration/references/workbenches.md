@@ -13,10 +13,19 @@ Every adapter must support: start a role, send it a task, wait for completion or
 
 ## Orca
 
-- **Dispatch:** use the `/orchestration` skill (Orca workers). If it is unavailable, use the equivalent Orca CLI or worker facility; if neither exists, stop and report the gap.
+- **Preflight (before dispatch):** read the catalog of the host where the role will run, using the same worktree selector dispatch will use. On this machine that is `--worktree path:<project-root>`; `active`/`current` depends on the caller's workspace and returns `selector_not_found` outside one, so use it only when you know that workspace is the target. For another host, pass that workspace's explicit selector, or `--environment <id>` for a paired server.
+
+  ```bash
+  orca agent installed --worktree <selector> --json
+  orca agent models --agent <harness> --worktree <selector> --json
+  ```
+
+  Map `harness` to `result.agents[].id`, `model` to `result.models[].id`, and `effort` to `result.models[].efforts[].value`. The catalog is the authority: `gpt-6.2-sol` is valid where `sol` is not. Report a value the catalog does not list; never approximate it. A `model_catalog_unavailable` result means the harness exposes no catalog; report `model` and `effort` as unverified and confirm them with the user.
+
+- **Dispatch:** use the `/orchestration` skill (Orca workers), passing the preflighted `--worktree` selector, `--agent`, `--model`, and `--effort`. If it is unavailable, use the equivalent Orca CLI or worker facility; if neither exists, stop and report the gap.
 - **Role settings:** apply `host`, `harness`, `model`, `effort`, and `skills` per role.
-- **Inspector:** keep the worker/session open and trigger the hourly tick with Orca's scheduler or the harness's loop facility.
-- **Remote host:** launch on the configured `host`; do not assume a local worker is equivalent.
+- **Inspector:** keep the worker/session open and trigger the hourly tick with Orca's scheduler or the harness's loop facility, using the preflighted selector.
+- **Remote host:** launch on the configured `host`; do not assume a local worker is equivalent. A remote `--worktree` reads the catalog where that workspace runs agents (its SSH/WSL host); a paired server needs `--environment <id>` for preflight and `--on <server>` for dispatch.
 
 ## Herdr
 
@@ -38,7 +47,7 @@ The installed binary is the authority for syntax. Start with `herdr --help`, the
 
    Use `down` for a narrow or tall pane. Read the new pane ID from `.result.pane.pane_id`.
 
-2. **Map the configured harness to a Herdr kind.** Run `herdr agent` for the installed kind list (for example `claude`, `codex`, `gemini`, `agy`, `opencode`). Otherwise run the harness CLI in the pane with `herdr pane run`. If no kind or CLI matches, ask the user; do not guess.
+2. **Preflight the role.** Run `herdr agent` for the installed kind list (for example `claude`, `codex`, `gemini`, `agy`, `opencode`) and map `harness` to a kind. Herdr has no universal model catalog: verify `model` and `effort` with the harness CLI when it offers them, and report any value you cannot verify instead of guessing. If no kind or CLI matches, ask the user.
 
 3. **Start and prompt the role:**
 

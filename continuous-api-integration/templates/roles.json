@@ -9,6 +9,9 @@
   "state": {
     "baselineFile": "workflows/continuous-api-integration/.state/baseline.json"
   },
+  "pipeline": {
+    "apiIntegration": "required"
+  },
   "roles": {
     "orchestrator": {
       "label": "Dispatch, gates, and reporting",
