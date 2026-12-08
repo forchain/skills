@@ -1,5 +1,5 @@
 {
-  "workflow": "api-integration",
+  "workflow": "continuous-api-integration",
   "description": "",
   "workbench": "orca",
   "branches": {
@@ -7,7 +7,7 @@
     "target": ""
   },
   "state": {
-    "baselineFile": "workflows/api-integration/.state/baseline.json"
+    "baselineFile": "workflows/continuous-api-integration/.state/baseline.json"
   },
   "roles": {
     "orchestrator": {

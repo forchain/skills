@@ -38,7 +38,7 @@ def detect(project_root: str, workflow: str) -> tuple[str, str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Resolve the current agent workbench.")
     parser.add_argument("project_root", nargs="?", default=".")
-    parser.add_argument("--workflow", default="api-integration")
+    parser.add_argument("--workflow", default="continuous-api-integration")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 

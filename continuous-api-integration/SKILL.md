@@ -38,7 +38,7 @@ Auto-detection wins over configuration; configuration is the fallback when the e
 
 ## 2. Load and validate configuration
 
-Config path: `<project>/workflows/<name>/roles.json`. Run:
+Config path: `<project>/workflows/<name>/roles.json` (`<name>` defaults to `continuous-api-integration`). Run:
 
 ```bash
 python3 scripts/check_roles.py <project-root> --workflow <name>

@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Validate a project's workflows/<name>/roles.json."
     )
     parser.add_argument("project_root", nargs="?", default=".")
-    parser.add_argument("--workflow", default="api-integration")
+    parser.add_argument("--workflow", default="continuous-api-integration")
     args = parser.parse_args(argv)
 
     path = Path(args.project_root).resolve() / "workflows" / args.workflow / "roles.json"

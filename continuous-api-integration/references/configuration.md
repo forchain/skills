@@ -43,7 +43,7 @@ Do not fill gaps with guesses, defaults other than `host: local`, or values copi
 
 ```json
 {
-  "workflow": "api-integration",
+  "workflow": "continuous-api-integration",
   "description": "Keep the integration branch aligned with the prototype, replace mocks with real APIs, and merge only after full regression.",
   "workbench": "orca",
   "branches": {
@@ -51,7 +51,7 @@ Do not fill gaps with guesses, defaults other than `host: local`, or values copi
     "target": "integration"
   },
   "state": {
-    "baselineFile": "workflows/api-integration/.state/baseline.json"
+    "baselineFile": "workflows/continuous-api-integration/.state/baseline.json"
   },
   "roles": {
     "orchestrator": {
@@ -93,7 +93,7 @@ Do not fill gaps with guesses, defaults other than `host: local`, or values copi
 
 ## Notes
 
-- `<name>` is the workflow directory name passed to `--workflow`; it defaults to `api-integration`.
+- `<name>` is the workflow directory name passed to `--workflow`; it defaults to `continuous-api-integration`.
 - `workbench` is only a fallback. The skill detects `HERDR_ENV=1` or Orca environment markers first, and uses `orca` when neither is present and no value is configured.
 - Add the state directory to the target project's `.gitignore`.
 - If the project uses protected target branches, record how the team expects updates to land; never bypass protection.
