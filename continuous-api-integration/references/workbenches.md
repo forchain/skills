@@ -34,7 +34,7 @@ Every adapter must support: start a role, send it a task, wait for completion or
   orca terminal send --terminal <handle> --text "<task>" --enter --wait-submit 30 --json
   ```
 
-  Without `--enter` the text is written into the composer and never submitted. If the receipt shows the prompt still queued, or a terminal read shows the task on the input line, resend with `--enter`; do not wait for the role to start work that was never delivered. After submit, read the terminal again until it shows the role working: a prompt that stays at the idle prompt never started, and the reading must confirm Working, not just delivery.
+  Keep a long task in a file outside the repository and pass its contents (or the CLI's file/prompt flag when it has one) instead of a long inline quoted string; shell quoting truncates long prompts silently. Without `--enter` the text is written into the composer and never submitted. If the receipt shows the prompt still queued, or a terminal read shows the task on the input line, resend with `--enter`; do not wait for the role to start work that was never delivered. After every submit — initial, follow-up, or resend — read the terminal again until it shows the role working: a prompt that stays at the idle prompt never started, and the reading must confirm Working, not just delivery.
 
   These terminal commands apply only to a role launched with `--surface terminal`. A chat-surface role is prompted through `/orchestration` dispatch or `orca orchestration send`; never type into its input.
 - **Role settings:** apply `host`, `harness`, `model`, `effort`, and `skills` per role.
@@ -72,7 +72,7 @@ The installed binary is the authority for syntax. Start with `herdr --help`, the
    herdr agent prompt <role> "<task>" --wait --timeout 120000
    ```
 
-   Pass the harness's full-access, non-interactive flags in `<agent-args...>` so approval prompts cannot stall the role, and confirm the model and effort in the agent's status line after start; a CLI-level check does not prove the process took them.
+   Keep a long task in a file and pass its contents (`"$(cat <file>)"`); do not inline a long quoted prompt that shell quoting can truncate. After every prompt — initial, follow-up, or resend — read the agent until it shows work in progress; a prompt still at the input line was not delivered. Pass the harness's full-access, non-interactive flags in `<agent-args...>` so approval prompts cannot stall the role, and confirm the model and effort in the agent's status line after start; a CLI-level check does not prove the process took them.
 
 4. **Inspect results and blockers:**
 
