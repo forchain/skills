@@ -31,7 +31,7 @@
       "keepOpen": true
     },
     "developer": {
-      "label": "Rebase, API integration, and fixes",
+      "label": "Branch sync, API integration, and fixes",
       "host": "local",
       "harness": "",
       "model": "",
@@ -45,6 +45,14 @@
       "model": "",
       "effort": "",
       "skills": ["/pr"]
+    },
+    "devops": {
+      "label": "Post-merge deployment and verification",
+      "host": "local",
+      "harness": "",
+      "model": "",
+      "effort": "",
+      "skills": []
     }
   }
 }
