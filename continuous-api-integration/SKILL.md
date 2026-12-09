@@ -29,7 +29,7 @@ A conflict, failing check, or merge block after a role is running is work for th
 
 Every task sent to `developer`, `tester_pr`, or `inspector` starts with this directive; it is part of the task, not advice:
 
-> Report upward immediately. Blocked, failed, red-gated, missing a required tool, package, or permission, timed out, or 10 minutes without progress: stop and report to the orchestrator now — from a worker, `orca orchestration ask --question "<blocker>"`; from a terminal, `orca orchestration send --type escalation --priority high --to <orchestrator handle>`. Name your role, the exact command, the full error, what you tried, and what you need. Report at the moment it happens, and end every task with what changed, the exact commands run and their results, and what remains.
+> Report upward immediately. Blocked, failed, red-gated, missing a required tool, package, or permission, timed out, or 10 minutes without progress: stop and report to the orchestrator now — from a worker, `orca orchestration ask --question "<blocker>"`; from a terminal, `orca orchestration send --type escalation --priority high --to <orchestrator handle>`. Name your role, the exact command, the full error, what you tried, and what you need. Report at the moment it happens, and end every task with what changed, the exact commands run and their results, and what remains. A failing check or test is not a stop condition: diagnose it, apply the fix, push it to the PR branch, and continue in the same task. Never stop mid-way at the input prompt after diagnosing a failure; stop only for the blockers above.
 
 `<orchestrator handle>` is the literal terminal handle of the coordinating terminal (for example `term_b8f0…`), substituted before dispatch. In terminal mode the word `orchestrator` and any email address have no mailbox; a role sending `--to orchestrator` loses its report. A role with no working upward channel is a dispatch defect; fix the channel before sending work.
 
@@ -112,8 +112,10 @@ Before starting the inspector or dispatching any role, send the user one review 
 - each role's `host`, `harness`, `model`, and `effort`, with its preflight result;
 - the pipeline plan: the steps that run, the `pipeline.apiIntegration` mode, and each external check with its fallback;
 - the permissions the run needs — database access, API credentials, remote-host login, secret files — and which are missing; ask the user which apply when the project does not say;
-- the full-access, non-interactive launch mode for terminal roles (for example Codex `--dangerously-bypass-approvals-and-sandbox`), and that writing roles run in isolated worktrees;
-- each writing role's worktree path, and the local environment its tests need — tool paths, packages to install, test database or test mode; ask for any value you cannot verify;
+- test database boundaries: truncation is allowed; dropping the database, altering schemas outside a temporary DDL database, and touching shared or production data are forbidden. Verify the database role has `CREATEDB` (and `SUPERUSER` when the project's DDL tests need it) before dispatch, and record the result;
+- the full-access, non-interactive launch mode for terminal roles, including yolo/no-approval mode when the user requests it or the harness supports it (for example Codex `--dangerously-bypass-approvals-and-sandbox`), and that writing roles run in isolated worktrees;
+- each writing role's worktree path, and the local environment its tests need — tool paths, packages to install, test database or test mode. A fresh worktree has no ignored dependency directory (`node_modules`, `.venv`) and no uncommitted env file, so each writing role installs or links dependencies per project docs before running checks. Name the user-approved test environment variables (for example `TEST_DATABASE_URL`, browser binary paths) the orchestrator will inject into the role's terminal session; ask for any value you cannot verify;
+- the project's per-run test budget, if it enforces one. When the full regression estimate exceeds it, the plan splits the run into batches within budget (for example frontend, backend, E2E) and does not stall for manual approval;
 - residual risks and checks you could not verify.
 
 Ask the user to approve or change the plan, and to provide any missing access before dispatch. Write confirmed changes to `roles.json`, re-run the check and preflight, and re-send the plan. Dispatch only after explicit approval. Re-confirm when the plan or permissions change; a routine patrol tick that matches the approved plan proceeds without asking.
@@ -151,21 +153,35 @@ While a pipeline run is active — from the first dispatch in step 6 until the o
    - two consecutive polls return no new output while the status is `running`.
 3. Include the role, its handle, the observed state, the last output lines, and how many consecutive polls it has been idle. Stay silent when the role is progressing.
 
+If the same tick sees new commits on `origin/<source>`, report them with the stall report (or on their own when there is no stall). New source commits take priority: before any `tester_pr` gate starts or is certified, follow **Source branch priority** in step 6.
+
 The orchestrator answers the prompt, sends the missing decision, or, for a silent role, sends a status request; if the role still produces nothing, it stops and reports per **Stop and report**. The inspector owns stall detection; the orchestrator acts on its reports. Supervision ends when the orchestrator reports the run idle; the loop then returns to branch patrol at its cadence.
 
 ## 6. Integration pipeline
 
-Dispatch each role with the `harness`, `model`, and `effort` verified in step 3, the **Dispatch directive** with the orchestrator's literal terminal handle, and the plan the user approved. Launch terminal roles in the harness's full-access, non-interactive mode so a sandbox or approval prompt cannot stall them. Send the compression prompt before a role's first task. Run roles in order and do not advance past a failing gate; the **Failure loop** turns it green.
+Dispatch each role with the `harness`, `model`, and `effort` verified in step 3, the **Dispatch directive** with the orchestrator's literal terminal handle, and the plan the user approved. Launch terminal roles in the harness's full-access, non-interactive mode, with yolo/no-approval enabled when requested or supported, so a sandbox or approval prompt cannot stall them. Send the compression prompt before a role's first task. Run roles in order and do not advance past a failing gate; the **Failure loop** turns it green.
 
 ### Isolated worktrees
 
 `developer` and `tester_pr` both write to the repo, so each runs in its own worktree at a distinct path (for example `orca worktree create --name <workflow>-developer` and `<workflow>-tester`; on Herdr, `herdr worktree create`). Dispatch each with that selector. Never share one checkout between them: caches, installed dependencies, database fixtures, and uncommitted state from one role corrupt the other's run. The orchestrator and inspector are read-only and may stay on the project root.
+
+A fresh worktree contains only tracked files: ignored dependency directories (for example `node_modules`, `.venv`) and uncommitted environment files are absent. Before running any check, `developer` and `tester_pr` install or link the project's dependencies offline, following the project's documented setup. The orchestrator injects the user-approved test environment variables (for example `TEST_DATABASE_URL`, browser binary paths) into each role's terminal session at dispatch; it never writes them to a tracked file, `roles.json`, or a commit. A role that finds a dependency or variable missing reports it, and the orchestrator supplies it rather than recording an external gap.
 
 Git allows a branch in only one worktree at a time, so `tester_pr` tests the pushed commit in its own worktree with a detached checkout of `origin/<target>` and pushes its fixes with `git push origin HEAD:<target> --force-with-lease`. The pushed PR branch is the only state the roles share.
 
 Every task sent to `developer` includes this directive:
 
 > Resolve every conflict directly. Do not stop or wait for confirmation because there are many conflicts, the rebase is long, or resolution is tedious. Stop conflict resolution only when a required permission is missing or the same error repeats with no new information; then report the exact blocker and what you tried. Once the PR exists, push every completed fix to its branch immediately; never leave it local.
+
+### Source branch priority
+
+`origin/<source>` moving invalidates work in flight. When a patrol or supervision tick sees new commits on `origin/<source>` — while a run waits, a suite runs, or a gate is about to be certified — rebase before any `tester_pr` gate runs or re-runs:
+
+1. `developer` fetches, rebases the integration branch onto the latest `origin/<source>`, resolves conflicts, and pushes with `--force-with-lease`.
+2. `tester_pr` re-runs the affected gates against the updated commit.
+3. Certify and merge only a commit that contains the latest `origin/<source>`.
+
+A gate result from a commit behind `origin/<source>` is stale and does not count.
 
 1. **Linear rebase** (developer). Bring `<target>` up to date by rebasing its commits onto `origin/<source>`. Git allows a branch in only one worktree, so never check out `<target>` itself — create a local integration branch from it in this role's worktree:
 
@@ -182,13 +198,13 @@ Every task sent to `developer` includes this directive:
 
 3. **Create the PR** (`/pr`, `tester_pr`). As soon as the initial development is complete, push the branch and open the PR — before E2E, smoke, CI, static checks, or regression. Use the `/pr` skill when available. Every later fix goes to this same PR; never wait until the end to open it. The PR is the user's live heartbeat for telling whether the pipeline is advancing or interrupted.
 
-4. **E2E, smoke, CI, static checks, guardrails** (`tester_pr`; `developer` fixes). Add and run E2E tests for the source branch's own features. Run the project's checks, and run every suite with the environment the project documents for it — test database mode, test env vars, browser binary. Commit and push every fix to the same PR immediately with `--force-with-lease` — never plain `--force`, and never leave commits only local.
+4. **E2E, smoke, CI, static checks, guardrails** (`tester_pr`; `developer` fixes). Add and run E2E tests for the source branch's own features. Before running or re-running any gate, confirm the integration branch contains the latest `origin/<source>` (**Source branch priority**). Run the project's checks, and run every suite with the environment the project documents for it — test database mode, test env vars, browser binary. Test database use stays inside the approved boundaries: truncate tables as needed, but never drop the database, alter schemas outside a temporary DDL database, or touch shared or production data. Commit and push every fix to the same PR immediately with `--force-with-lease` — never plain `--force`, and never leave commits only local.
 
    **External gap — exact scope.** Only two things qualify: a remote service that is unreachable or answers with a terminal error (for example HTTP 410), and a credential or secret the user or project must supply that is absent after following the project's documented secret path. Record it, keep the local suite green, and report it as a recorded gap, not a pass.
 
    Local shortfalls are resolved locally, not recorded as external gaps: a missing package or browser runtime, a tool absent from `PATH`, a stale tool path in project docs, or an unset test environment variable. Locate, install, or set it, then run the suite. A documented absolute path (such as a Playwright install path) and a documented env var (such as a test-DB flag) are references to resolve: when the path is missing, install the tool; when a test mode is documented, use it for the required suite. If installation fails, stop per **Stop and report**.
 
-5. **Full regression and merge** (`tester_pr`; `developer` fixes). Run the full regression suite; push every fix to the same PR immediately. Resolve guardrail blocks or conflicts until GitHub reports `MERGEABLE`. Merge only when all gates pass:
+5. **Full regression and merge** (`tester_pr`; `developer` fixes). Run the full regression suite against a commit that contains the latest `origin/<source>`; push every fix to the same PR immediately. When the project enforces a per-run test budget and the full regression estimate exceeds it, split the run into batches within budget (for example frontend, backend, E2E), run them in sequence, and aggregate the evidence — do not stall for manual approval. Keep test database use inside the approved boundaries. Resolve guardrail blocks or conflicts until GitHub reports `MERGEABLE`. Merge only when all gates pass:
 
    - E2E, smoke, CI, static, and guardrail checks green, with external gaps recorded;
    - PR `MERGEABLE`;
@@ -215,8 +231,12 @@ Every task sent to `developer` includes this directive:
 | Review | user approved the plan and supplied missing access |
 | Patrol | baseline updated, orchestrator notified; loop re-armed after every round |
 | Supervision | running roles polled every 10 min; stalls reported immediately; resident across merges |
-| Dispatch | every task carries the report directive and the literal orchestrator handle; terminal prompts sent with `--enter --wait-submit` and confirmed working |
-| Worktrees | `developer` and `tester_pr` run on separate paths |
+| Dispatch | every task carries the report directive and the literal orchestrator handle; long prompts passed via file (`"$(cat ...)"`); terminal read confirms `Working` |
+| Worktrees | `developer` and `tester_pr` run on separate paths; dependencies installed/linked per docs |
+| Env injection | approved test env vars injected into each role session; never committed |
+| Source priority | latest `origin/<source>` rebased before any gate runs or is certified |
+| Test DB | boundaries approved; `CREATEDB`/`SUPERUSER` verified before dispatch |
+| Test budget | over-budget regression split into batches within budget |
 | Rebase | linear history, conflicts resolved |
 | API/initial dev | `apiIntegration` mode honored |
 | PR | opened after initial development; every fix pushed live |
@@ -245,15 +265,24 @@ Every task sent to `developer` includes this directive:
 - Dispatching a role without the report directive, or with no working upward channel.
 - Sending `--to orchestrator` or an email instead of the orchestrator's literal terminal handle.
 - Sending a terminal prompt without `--enter`; text sitting in the composer is not a dispatched task.
+- Sending a long multi-line terminal prompt inline instead of via `"$(cat <task-file>)"`.
 - Treating a submitted prompt as a running task without reading the terminal to confirm the role left the input line and entered Working.
 - Skipping the 10-minute supervision poll while a pipeline runs.
 - Waiting for a role to self-report a stall instead of reading its output.
 - Stopping the inspector's loop after a merge, a failure, or a quiet tick.
 - Sharing one worktree between `developer` and `tester_pr`.
+- Assuming a fresh worktree already has ignored dependencies or the user's shell env vars.
+- Committing test credentials or env files instead of injecting them into the role session.
 - Checking out `<target>` itself in a role worktree instead of a new local integration branch; Git allows that branch in only one worktree.
 - Stopping conflict resolution because there are many conflicts.
 - Treating a missing local package, browser runtime, `PATH` entry, stale tool path, or unset test env var as an external gap.
 - Running a required suite without the project's documented test mode (for example a test database).
+- Running or re-running a `tester_pr` gate while `origin/<source>` is ahead of the integration branch.
+- Certifying a gate against a commit behind `origin/<source>`.
+- Dropping the test database, altering schemas outside a temporary DDL database, or touching shared or production data.
+- Dispatching DB-backed tests without verifying the role's `CREATEDB`/`SUPERUSER` permissions.
+- Stalling for manual approval when the regression estimate exceeds the project's per-run test budget instead of batching.
+- Letting a role stop at the input prompt after diagnosing a failure instead of fixing and pushing.
 - Treating an external gap as a hard failure or as a pass.
 - Merging with a gate marked `skipped`, `not run`, or verified before the last fix.
 - Treating a silent patrol tick as a failure.

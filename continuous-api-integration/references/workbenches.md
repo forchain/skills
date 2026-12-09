@@ -26,15 +26,15 @@ Every adapter must support: start a role, send it a task, wait for completion or
 
 - **Dispatch:** use the `/orchestration` skill (Orca workers), passing the preflighted `--worktree` selector, `--agent`, `--model`, and `--effort`. If it is unavailable, use the equivalent Orca CLI or worker facility; if neither exists, stop and report the gap. Give `developer` and `tester_pr` separate worktrees (`orca worktree create --name <workflow>-developer` / `<workflow>-tester`) and dispatch each with its own selector.
 
-  Launch terminal roles in full-access, non-interactive mode so sandbox or approval prompts cannot stall them; for Codex that is `--dangerously-bypass-approvals-and-sandbox`.
+  Launch terminal roles in full-access, non-interactive mode so sandbox or approval prompts cannot stall them; enable yolo/no-approval mode when the user requests it or the harness supports it (for Codex, `--dangerously-bypass-approvals-and-sandbox`).
 
-  For a terminal role, send the task with `--enter` and confirm it was submitted:
+  For a terminal role, write the task to a temporary file and pass it with command substitution; inline multi-line prompts containing quotes, backticks, or `$` are corrupted by shell parsing:
 
   ```bash
-  orca terminal send --terminal <handle> --text "<task>" --enter --wait-submit 30 --json
+  orca terminal send --terminal <handle> --text "$(cat <task-file>)" --enter --wait-submit 30 --json
   ```
 
-  Without `--enter` the text is written into the composer and never submitted. If the receipt shows the prompt still queued, or a terminal read shows the task on the input line, resend with `--enter`; do not wait for the role to start work that was never delivered. After submit, read the terminal again until it shows the role working: a prompt that stays at the idle prompt never started, and the reading must confirm Working, not just delivery.
+  Without `--enter` the text is written into the composer and never submitted. If the receipt shows the prompt still queued, or a terminal read shows the task on the input line, resend with `--enter`; do not wait for the role to start work that was never delivered. After every send, read the terminal again and confirm the status shows `Working`, not just delivery; a prompt that stays at the idle prompt never started.
 
   These terminal commands apply only to a role launched with `--surface terminal`. A chat-surface role is prompted through `/orchestration` dispatch or `orca orchestration send`; never type into its input.
 - **Role settings:** apply `host`, `harness`, `model`, `effort`, and `skills` per role.
@@ -69,10 +69,10 @@ The installed binary is the authority for syntax. Start with `herdr --help`, the
 
    ```bash
    herdr agent start <role> --kind <kind> --pane <pane-id> -- <agent-args...>
-   herdr agent prompt <role> "<task>" --wait --timeout 120000
+   herdr agent prompt <role> "$(cat <task-file>)" --wait --timeout 120000
    ```
 
-   Pass the harness's full-access, non-interactive flags in `<agent-args...>` so approval prompts cannot stall the role, and confirm the model and effort in the agent's status line after start; a CLI-level check does not prove the process took them.
+   Pass the harness's full-access, non-interactive flags (and its yolo/no-approval mode when the user requests it or the harness supports it) in `<agent-args...>` so approval prompts cannot stall the role, and confirm the model and effort in the agent's status line after start; a CLI-level check does not prove the process took them. Pass long prompts via a file with `"$(cat <task-file>)"`; inline multi-line text containing quotes, backticks, or `$` is corrupted by shell parsing. After prompting, read the agent and confirm it entered a working state, not just that the prompt was delivered.
 
 4. **Inspect results and blockers:**
 
