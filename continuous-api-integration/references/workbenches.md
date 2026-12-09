@@ -22,7 +22,11 @@ Every adapter must support: start a role, send it a task, wait for completion or
 
   Map `harness` to `result.agents[].id`, `model` to `result.models[].id`, and `effort` to `result.models[].efforts[].value`. The catalog is the authority: `gpt-6.2-sol` is valid where `sol` is not. Report a value the catalog does not list; never approximate it. A `model_catalog_unavailable` result means the harness exposes no catalog; report `model` and `effort` as unverified and confirm them with the user.
 
+  The catalog proves a value exists, not that a launched process uses it. After launch, read the terminal and confirm the status bar shows the configured model, effort, and full-access mode. Codex can silently ignore `--model` and fall back to another model; pass the values as config overrides (`-c model="gpt-6.2-sol" -c model_reasoning_effort="medium"`) and relaunch until the status bar matches.
+
 - **Dispatch:** use the `/orchestration` skill (Orca workers), passing the preflighted `--worktree` selector, `--agent`, `--model`, and `--effort`. If it is unavailable, use the equivalent Orca CLI or worker facility; if neither exists, stop and report the gap. Give `developer` and `tester_pr` separate worktrees (`orca worktree create --name <workflow>-developer` / `<workflow>-tester`) and dispatch each with its own selector.
+
+  Launch terminal roles in full-access, non-interactive mode so sandbox or approval prompts cannot stall them; for Codex that is `--dangerously-bypass-approvals-and-sandbox`.
 
   For a terminal role, send the task with `--enter` and confirm it was submitted:
 
@@ -30,11 +34,11 @@ Every adapter must support: start a role, send it a task, wait for completion or
   orca terminal send --terminal <handle> --text "<task>" --enter --wait-submit 30 --json
   ```
 
-  Without `--enter` the text is written into the composer and never submitted. If the receipt shows the prompt still queued, or a terminal read shows the task on the input line, resend with `--enter`; do not wait for the role to start work that was never delivered.
+  Without `--enter` the text is written into the composer and never submitted. If the receipt shows the prompt still queued, or a terminal read shows the task on the input line, resend with `--enter`; do not wait for the role to start work that was never delivered. After submit, read the terminal again until it shows the role working: a prompt that stays at the idle prompt never started, and the reading must confirm Working, not just delivery.
 
   These terminal commands apply only to a role launched with `--surface terminal`. A chat-surface role is prompted through `/orchestration` dispatch or `orca orchestration send`; never type into its input.
 - **Role settings:** apply `host`, `harness`, `model`, `effort`, and `skills` per role.
-- **Reporting upward:** a worker reaches its coordinator with `orca orchestration ask --question "<blocker>"` (Orca wakes the coordinator) or `orca orchestration send --type escalation --priority high`; a terminal reaches the orchestrator with `orca orchestration send --type escalation --priority high --to <orchestrator handle>`. A blocker left only in scrollback was not reported.
+- **Reporting upward:** a worker reaches its coordinator with `orca orchestration ask --question "<blocker>"` (Orca wakes the coordinator) or `orca orchestration send --type escalation --priority high`; a terminal reaches the orchestrator with `orca orchestration send --type escalation --priority high --to <orchestrator handle>`. The handle must be the orchestrator's literal terminal handle (`term_…`), never the word `orchestrator` or an email — terminal mode has no such mailbox, and the report is lost. A blocker left only in scrollback was not reported.
 - **Inspector:** keep the worker/session open and trigger the tick with Orca's scheduler or the harness's loop facility, using the preflighted selector. The loop stays resident across merges and changes phase (supervision or patrol), not cadence.
 - **Supervision:** while a pipeline runs, poll each `developer`/`tester_pr` role every 10 minutes. For a terminal launched with `orca agent launch`, find it with `orca terminal list --worktree <selector> --json` and read it with `orca terminal read --terminal <handle> --json` (or `--screen`); reuse `nextCursor` as `--cursor` to read only new output. For a worker started with `worker-start`, use `orca orchestration worker-read --dispatch <dispatch_id>`; do not read a worker through its terminal, since it may be a chat. A prompt, an `exited` status, or two polls with no new output while the role is still running is a stall. Notify the orchestrator with `orca orchestration send --to dispatch:<id>` for a worker, or `orca orchestration send --to <orchestrator handle>` for a terminal role.
 - **Remote host:** launch on the configured `host`; do not assume a local worker is equivalent. A remote `--worktree` reads the catalog where that workspace runs agents (its SSH/WSL host); a paired server needs `--environment <id>` for preflight and `--on <server>` for dispatch.
@@ -67,6 +71,8 @@ The installed binary is the authority for syntax. Start with `herdr --help`, the
    herdr agent start <role> --kind <kind> --pane <pane-id> -- <agent-args...>
    herdr agent prompt <role> "<task>" --wait --timeout 120000
    ```
+
+   Pass the harness's full-access, non-interactive flags in `<agent-args...>` so approval prompts cannot stall the role, and confirm the model and effort in the agent's status line after start; a CLI-level check does not prove the process took them.
 
 4. **Inspect results and blockers:**
 

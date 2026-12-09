@@ -31,7 +31,7 @@ Every task sent to `developer`, `tester_pr`, or `inspector` starts with this dir
 
 > Report upward immediately. Blocked, failed, red-gated, missing a required tool, package, or permission, timed out, or 10 minutes without progress: stop and report to the orchestrator now — from a worker, `orca orchestration ask --question "<blocker>"`; from a terminal, `orca orchestration send --type escalation --priority high --to <orchestrator handle>`. Name your role, the exact command, the full error, what you tried, and what you need. Report at the moment it happens, and end every task with what changed, the exact commands run and their results, and what remains.
 
-A role with no working upward channel is a dispatch defect; fix the channel before sending work.
+`<orchestrator handle>` is the literal terminal handle of the coordinating terminal (for example `term_b8f0…`), substituted before dispatch. In terminal mode the word `orchestrator` and any email address have no mailbox; a role sending `--to orchestrator` loses its report. A role with no working upward channel is a dispatch defect; fix the channel before sending work.
 
 ## Context compression
 
@@ -99,7 +99,9 @@ Herdr preflight is in `references/workbenches.md`. A role on another host needs 
 
 On any mismatch, stop and report per **Stop and report** with the available IDs and efforts. Update `roles.json` with the user's choice, then re-run the check and this preflight.
 
-**Complete when:** every role's `harness`, `model`, and `effort` is verified on its execution host, or the user has confirmed a replacement.
+The catalog proves a value exists, not that a launched process uses it. After launch, before sending the role's first task, read its terminal and confirm the status bar shows the configured model, effort, and full-access mode (for Codex, for example, the model, effort, and `YOLO mode`). A fallback or default model, or an approval/sandbox mode, means the launch did not take the configuration: relaunch with the harness's config override.
+
+**Complete when:** every role's `harness`, `model`, and `effort` is verified on its execution host, or the user has confirmed a replacement; and every launched role shows those values in its status bar.
 
 ## 4. Review gate
 
@@ -110,6 +112,7 @@ Before starting the inspector or dispatching any role, send the user one review 
 - each role's `host`, `harness`, `model`, and `effort`, with its preflight result;
 - the pipeline plan: the steps that run, the `pipeline.apiIntegration` mode, and each external check with its fallback;
 - the permissions the run needs — database access, API credentials, remote-host login, secret files — and which are missing; ask the user which apply when the project does not say;
+- the full-access, non-interactive launch mode for terminal roles (for example Codex `--dangerously-bypass-approvals-and-sandbox`), and that writing roles run in isolated worktrees;
 - each writing role's worktree path, and the local environment its tests need — tool paths, packages to install, test database or test mode; ask for any value you cannot verify;
 - residual risks and checks you could not verify.
 
@@ -152,7 +155,7 @@ The orchestrator answers the prompt, sends the missing decision, or, for a silen
 
 ## 6. Integration pipeline
 
-Dispatch each role with the `harness`, `model`, and `effort` verified in step 3, the **Dispatch directive**, and the plan the user approved. Send the compression prompt before a role's first task. Run roles in order and do not advance past a failing gate; the **Failure loop** turns it green.
+Dispatch each role with the `harness`, `model`, and `effort` verified in step 3, the **Dispatch directive** with the orchestrator's literal terminal handle, and the plan the user approved. Launch terminal roles in the harness's full-access, non-interactive mode so a sandbox or approval prompt cannot stall them. Send the compression prompt before a role's first task. Run roles in order and do not advance past a failing gate; the **Failure loop** turns it green.
 
 ### Isolated worktrees
 
@@ -164,12 +167,13 @@ Every task sent to `developer` includes this directive:
 
 > Resolve every conflict directly. Do not stop or wait for confirmation because there are many conflicts, the rebase is long, or resolution is tedious. Stop conflict resolution only when a required permission is missing or the same error repeats with no new information; then report the exact blocker and what you tried. Once the PR exists, push every completed fix to its branch immediately; never leave it local.
 
-1. **Linear rebase** (developer). Bring `<target>` up to date by rebasing its commits onto `origin/<source>`:
+1. **Linear rebase** (developer). Bring `<target>` up to date by rebasing its commits onto `origin/<source>`. Git allows a branch in only one worktree, so never check out `<target>` itself — create a local integration branch from it in this role's worktree:
 
    ```bash
    git fetch origin
-   git checkout <target>
+   git checkout -B ci-<target> origin/<target>
    git rebase origin/<source>
+   git push origin HEAD:<target> --force-with-lease
    ```
 
    Resolve every conflict; keep history linear with no merge commits. If the target branch is protected, report the block; do not bypass it.
@@ -207,10 +211,11 @@ Every task sent to `developer` includes this directive:
 | Workbench | detection or configured adapter named |
 | Config | `check_roles.py` exits 0 |
 | Preflight | each role's agent, model, and effort verified on its host |
+| Launch | full-access mode; status bar shows the configured model, effort, and mode |
 | Review | user approved the plan and supplied missing access |
 | Patrol | baseline updated, orchestrator notified; loop re-armed after every round |
 | Supervision | running roles polled every 10 min; stalls reported immediately; resident across merges |
-| Dispatch | every task carries the report directive; terminal prompts sent with `--enter` and confirmed submitted |
+| Dispatch | every task carries the report directive and the literal orchestrator handle; terminal prompts sent with `--enter --wait-submit` and confirmed working |
 | Worktrees | `developer` and `tester_pr` run on separate paths |
 | Rebase | linear history, conflicts resolved |
 | API/initial dev | `apiIntegration` mode honored |
@@ -229,6 +234,8 @@ Every task sent to `developer` includes this directive:
 - Filling in harness/model values yourself.
 - Asking for configuration values one at a time instead of the full validator list.
 - Dispatching a role whose agent, model, or effort was not preflighted on its host.
+- Launching a terminal role in an approval- or sandbox-prompting mode that stalls on its first command.
+- Accepting a launched role whose status bar shows a fallback or default model instead of the configured one.
 - Using `--worktree active` for a role on this machine.
 - Substituting a host, agent, model, or worktree instead of reporting the mismatch.
 - Starting the inspector or dispatching a role before the user approves the review plan.
@@ -236,11 +243,14 @@ Every task sent to `developer` includes this directive:
 - Embedding credentials in `roles.json`, a task spec, or a commit.
 - Patrol ticks or a role's first dispatch without the compression prompt.
 - Dispatching a role without the report directive, or with no working upward channel.
+- Sending `--to orchestrator` or an email instead of the orchestrator's literal terminal handle.
 - Sending a terminal prompt without `--enter`; text sitting in the composer is not a dispatched task.
+- Treating a submitted prompt as a running task without reading the terminal to confirm the role left the input line and entered Working.
 - Skipping the 10-minute supervision poll while a pipeline runs.
 - Waiting for a role to self-report a stall instead of reading its output.
 - Stopping the inspector's loop after a merge, a failure, or a quiet tick.
 - Sharing one worktree between `developer` and `tester_pr`.
+- Checking out `<target>` itself in a role worktree instead of a new local integration branch; Git allows that branch in only one worktree.
 - Stopping conflict resolution because there are many conflicts.
 - Treating a missing local package, browser runtime, `PATH` entry, stale tool path, or unset test env var as an external gap.
 - Running a required suite without the project's documented test mode (for example a test database).
