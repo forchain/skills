@@ -8,7 +8,7 @@ import json
 import sys
 from pathlib import Path
 
-REQUIRED_ROLES = ("orchestrator", "inspector", "developer", "tester_pr")
+REQUIRED_ROLES = ("orchestrator", "inspector", "developer", "tester_pr", "devops")
 REQUIRED_ROLE_FIELDS = ("harness", "model", "effort")
 
 
@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {error}", file=sys.stderr)
         print(
             "Required: branches.source, branches.target; "
-            "roles.{orchestrator,inspector,developer,tester_pr}.{harness,model,effort}; "
+            "roles.{orchestrator,inspector,developer,tester_pr,devops}.{harness,model,effort}; "
             "host defaults to local.",
             file=sys.stderr,
         )

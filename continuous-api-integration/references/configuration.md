@@ -22,7 +22,7 @@ The workflow is configured per project in `workflows/<name>/roles.json`. Create 
 | `roles.<name>.skills` | no | Skills the role should load, e.g. `["/orchestration"]`. Omit to let the agent decide. |
 | `roles.<name>.keepOpen` | no | Set `true` only for the inspector so its patrol and supervision session persists. |
 
-Required roles: `orchestrator`, `inspector`, `developer`, `tester_pr`. These keys are exact; confirm a shorthand such as `tester` as `tester_pr` before writing it. The validator reports every missing role or field and suggests the closest canonical key for an unknown one.
+Required roles: `orchestrator`, `inspector`, `developer`, `tester_pr`, `devops`. These keys are exact; confirm a shorthand such as `tester` as `tester_pr`, or `deploy`/`ops` as `devops`, before writing it. The validator reports every missing role or field and suggests the closest canonical key for an unknown one. When the project has no deployment, still configure `devops` and record the skip in the approved review plan.
 
 ## Guided setup
 
@@ -31,9 +31,10 @@ When validation fails, pause and ask once, in a single message that names every 
 > `workflows/<name>/roles.json` is missing: <the validator's list>.
 >
 > 1. Which branch is the source (prototype), and which is the target (integration)?
-> 2. For each role — `orchestrator`, `inspector`, `developer`, `tester_pr` — which host, harness, model, and effort should it use? `host` defaults to `local`; list any `skills` to load.
+> 2. For each role — `orchestrator`, `inspector`, `developer`, `tester_pr`, `devops` — which host, harness, model, and effort should it use? `host` defaults to `local`; list any `skills` to load.
 > 3. Should the inspector stay open for hourly patrol and 10-minute pipeline supervision?
 > 4. Should this branch integrate mocks to real APIs, or skip that step (`pipeline.apiIntegration`)?
+> 5. After the merge, what deployment command or environment should `devops` run, and what credentials or remote access does it need?
 
 When the user answers with a shorthand role (`tester`) or a short model (`sol`), confirm the canonical role and look up the provider model ID on the target host with `orca agent models` before writing either value.
 
@@ -83,7 +84,7 @@ Do not fill gaps with guesses, defaults other than `host: local`, or values copi
       "keepOpen": true
     },
     "developer": {
-      "label": "Rebase, API integration, and fixes",
+      "label": "Branch sync, API integration, and fixes",
       "host": "workstation",
       "harness": "codex",
       "model": "gpt-6.2-sol",
@@ -97,6 +98,14 @@ Do not fill gaps with guesses, defaults other than `host: local`, or values copi
       "model": "gpt-6-luna",
       "effort": "medium",
       "skills": ["/pr"]
+    },
+    "devops": {
+      "label": "Post-merge deployment and verification",
+      "host": "workstation",
+      "harness": "codex",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "skills": []
     }
   }
 }
@@ -114,6 +123,7 @@ The model IDs above are examples from one host. Confirm them on the target host 
 - Test environment variables are injected into each role's terminal session at dispatch and are never stored in `roles.json` or committed. The review gate asks for values you cannot verify.
 - Test budget and database boundaries come from the project's own docs. The skill batches an over-budget regression within budget and enforces the approved truncation/DDL limits; they are not configuration keys here.
 - `developer` and `tester_pr` are dispatched into separate worktrees; worktree paths are created per run and are not stored in `roles.json`. A fresh worktree has no ignored dependencies or uncommitted env files, so each role installs or links them per project docs.
+- `devops` runs after the squash merge. The deploy command, environment, and revision check come from the project's docs; credentials and remote access are requested at the review gate and never stored in `roles.json`.
 - `workbench` is only a fallback. The skill detects `HERDR_ENV=1` or Orca environment markers first, and uses `orca` when neither is present and no value is configured.
 - Add the state directory to the target project's `.gitignore`.
 - If the project uses protected target branches, record how the team expects updates to land; never bypass protection.
