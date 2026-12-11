@@ -9,16 +9,30 @@ from pathlib import Path
 
 
 def configured_workbench(project_root: str, workflow: str) -> str | None:
-    path = Path(project_root).resolve() / "workflows" / workflow / "roles.json"
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    value = data.get("workbench")
-    if isinstance(value, str) and value.strip():
-        return value.strip()
+    paths = [
+        Path(project_root).resolve()
+        / ".claude"
+        / "pipelines"
+        / workflow
+        / "config.json",
+        # Legacy autonomous-delivery-loop location, read for migration.
+        Path(project_root).resolve()
+        / ".claude"
+        / "pipelines"
+        / "delivery-loop"
+        / "config.json",
+        Path(project_root).resolve() / "workflows" / workflow / "roles.json",
+    ]
+    for path in paths:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        value = data.get("workbench")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
     return None
 
 
@@ -38,7 +52,7 @@ def detect(project_root: str, workflow: str) -> tuple[str, str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Resolve the current agent workbench.")
     parser.add_argument("project_root", nargs="?", default=".")
-    parser.add_argument("--workflow", default="continuous-api-integration")
+    parser.add_argument("--workflow", default="autonomous-delivery-loop")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
