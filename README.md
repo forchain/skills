@@ -7,6 +7,7 @@ This repository stores personal skills for Codex and other agent runtimes.
 <!-- SKILLS_TABLE_START -->
 | Skill | Purpose |
 | --- | --- |
+| `autonomous-delivery-loop` | Run a recurring, role-based loop from assigned issues and QA feedback to live draft PRs, real-database regression, squash merges, and verified deployments, remembering the project's configuration across runs. |
 | `blackbox-acceptance-gate` | Gate changes through approved criteria, isolated black-box testing, verifiable evidence, and a traceable verdict. |
 | `caddy-cloudflare-deploy` | Deploy a dockerized app behind an existing Caddy + Cloudflare on a jump-host VPS, with staged end-to-end verification. |
 | `career-agent` | Maintain career memory and generate grounded job-search materials. |
@@ -17,6 +18,7 @@ This repository stores personal skills for Codex and other agent runtimes.
 | `mhtml-to-markdown` | Convert Weibo articles saved as .mhtml or .mht to Markdown with local images. |
 | `pr-tag-release` | Automate PR merge tagging (`v<Major>.<Merged_PR_Count>.<commits>`), GitHub Releases, and legacy tag overwrite. |
 | `repair-git-history` | Audit and safely repair Git identities, messages, tags, and release history. |
+| `workflow-generalizer` | Turn a project-bound workflow into a reusable, configurable skill by separating invariants from bindings, naming roles, designing a config surface with defaults, and validating the result. |
 <!-- SKILLS_TABLE_END -->
 
 ## Install

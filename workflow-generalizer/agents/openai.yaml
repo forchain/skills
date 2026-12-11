@@ -1,0 +1,4 @@
+interface:
+  display_name: "Workflow Generalizer"
+  short_description: "Turn a project-bound workflow into a reusable, configurable skill"
+  default_prompt: "Use $workflow-generalizer to capture the project-bound workflow, separate invariants from bindings, name the roles, design a config surface with sensible defaults, preview the generated skill for approval, validate it against the source project and a second project, and deliver it with configuration memory and an execution-plan gate."
