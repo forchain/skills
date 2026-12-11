@@ -1,4 +1,0 @@
-interface:
-  display_name: "API Integration Orchestrator"
-  short_description: "Patrol, supervise, merge-sync, integrate, verify, squash-merge, and deploy branches"
-  default_prompt: "Use $continuous-api-integration to resolve the current workbench, validate and preflight workflows/<name>/roles.json, get the user's approval of the execution plan, run the hourly patrol and 10-minute pipeline supervision, and gate source-to-target integration through merge-based sync, initial development, an early PR kept updated with every fix, E2E/checks, squash merge, and a post-merge DevOps deployment."

@@ -7,11 +7,10 @@ This repository stores personal skills for Codex and other agent runtimes.
 <!-- SKILLS_TABLE_START -->
 | Skill | Purpose |
 | --- | --- |
-| `autonomous-delivery-loop` | Run a recurring, role-based loop from assigned issues and QA feedback to live draft PRs, real-database regression, squash merges, and verified deployments, remembering the project's configuration across runs. |
+| `autonomous-delivery-loop` | Run one recurring delivery pipeline fed by configurable task sources — assigned issues, issue-comment feedback, or source-to-target branch integration — with role-based dispatch, live draft PRs, real-database regression, squash merges, and verified deployments, remembering the project's configuration across runs. |
 | `blackbox-acceptance-gate` | Gate changes through approved criteria, isolated black-box testing, verifiable evidence, and a traceable verdict. |
 | `caddy-cloudflare-deploy` | Deploy a dockerized app behind an existing Caddy + Cloudflare on a jump-host VPS, with staged end-to-end verification. |
 | `career-agent` | Maintain career memory and generate grounded job-search materials. |
-| `continuous-api-integration` | Continuously integrate a source branch into a target branch with merge-based sync, API/E2E gating, an early PR kept updated with every fix, squash merge, and a post-merge DevOps deployment, dispatching through Orca, Herdr, or a configured workbench. |
 | `git-period-report` | Generate weekly, monthly, or custom-period reports from Git history and final-state diffs. |
 | `hermes-gateway-repair` | Script-first watchdog, repair tool, and self-upgrading workflow for Hermes Agent gateway startup, mirror, and launchd failures. |
 | `link-agents-skills` | Symlink universal agent skills from standard hub (`~/.agents/skills`) to agent directories with conflict resolution. |

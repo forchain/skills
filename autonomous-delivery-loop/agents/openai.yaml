@@ -1,4 +1,4 @@
 interface:
   display_name: "Autonomous Delivery Loop"
-  short_description: "Patrol issues and QA feedback, dispatch fixes, verify in a real database, squash-merge, and deploy"
-  default_prompt: "Use $autonomous-delivery-loop to load or create the project configuration, present the execution plan for approval, then run the recurring patrol for assigned issues and QA feedback, dispatch isolated fixers, verify with real-database page regression, keep one draft PR live per work item, squash-merge after all gates pass, and verify the alpha and test deployments."
+  short_description: "Run one delivery pipeline fed by assigned issues, issue-comment feedback, or continuous branch integration"
+  default_prompt: "Use $autonomous-delivery-loop to load or create the unified project configuration, resolve the workbench, present the execution plan for approval, then run the recurring patrol over the enabled task sources: assigned issues, watched issue comments, and/or source-branch integration. Dispatch isolated implementers, verify with real-database page regression and full regression, keep one live draft PR per work item, squash-merge after every gate passes with evidence on the current commit, and verify each deployment."

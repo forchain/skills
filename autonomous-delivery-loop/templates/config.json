@@ -1,27 +1,57 @@
 {
-  "version": 1,
+  "version": 2,
   "project": {
     "owner": "",
     "repo": ""
   },
+  "workbench": "orca",
   "branches": {
     "target": "main",
     "workPrefix": {
       "fix": "fix/",
       "feature": "feat/"
+    },
+    "integrationPrefix": "ci-"
+  },
+  "sources": [
+    {
+      "type": "assigned-issues",
+      "enabled": true,
+      "intervalMinutes": 10,
+      "assignee": "@me",
+      "ignoreLabels": ["needs-info", "wontfix", "duplicate"],
+      "rollupIssues": []
+    },
+    {
+      "type": "issue-comments",
+      "enabled": false,
+      "intervalMinutes": 10,
+      "issues": [],
+      "ignoreAuthors": []
+    },
+    {
+      "type": "branch-sync",
+      "enabled": false,
+      "intervalMinutes": 60,
+      "source": "",
+      "apiIntegration": "required"
     }
-  },
-  "triggers": {
-    "patrolIntervalMinutes": 10,
-    "assignedIssues": true,
-    "assignee": "@me",
-    "feedbackIssue": null,
-    "ignoreLabels": ["needs-info", "wontfix", "duplicate"],
-    "rollupIssues": []
-  },
+  ],
   "roles": {
-    "fixer": {
+    "orchestrator": {
+      "engine": "inline"
+    },
+    "inspector": {
       "engine": "auto",
+      "host": "local",
+      "harness": "codex",
+      "model": "auto",
+      "effort": "medium",
+      "keepOpen": true
+    },
+    "implementer": {
+      "engine": "auto",
+      "host": "local",
       "harness": "codex",
       "model": "auto",
       "effort": "medium",
@@ -32,11 +62,15 @@
     },
     "verifier": {
       "engine": "auto",
+      "host": "local",
       "harness": "claude",
       "model": "auto",
       "effort": "medium"
     },
     "releaser": {
+      "engine": "inline"
+    },
+    "deployer": {
       "engine": "inline"
     }
   },
@@ -47,9 +81,13 @@
     "portRange": [10001, 10010],
     "commands": {
       "install": "",
+      "preflight": "",
       "static": "",
+      "targeted": "",
       "regression": ""
     },
+    "fullRegressionPaths": [],
+    "maxRunSeconds": 0,
     "regressionDir": "tests/regression"
   },
   "pr": {
@@ -57,11 +95,13 @@
     "deleteBranch": true
   },
   "deploy": {
+    "perItem": true,
     "environments": []
   },
   "guardrails": {
     "maxConcurrentWorkItems": 3,
     "maxAutofixAttempts": 3,
-    "confirmEachRun": true
+    "confirmEachRun": true,
+    "supervisionPollMinutes": 10
   }
 }
