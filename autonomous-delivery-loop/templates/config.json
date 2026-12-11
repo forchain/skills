@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "project": {
+    "owner": "",
+    "repo": ""
+  },
+  "branches": {
+    "target": "main",
+    "workPrefix": {
+      "fix": "fix/",
+      "feature": "feat/"
+    }
+  },
+  "triggers": {
+    "patrolIntervalMinutes": 10,
+    "assignedIssues": true,
+    "assignee": "@me",
+    "feedbackIssue": null,
+    "ignoreLabels": ["needs-info", "wontfix", "duplicate"],
+    "rollupIssues": []
+  },
+  "roles": {
+    "fixer": {
+      "engine": "auto",
+      "harness": "codex",
+      "model": "auto",
+      "effort": "medium",
+      "skills": {
+        "bug": "systematic-debugging",
+        "feature": "implement-spec"
+      }
+    },
+    "verifier": {
+      "engine": "auto",
+      "harness": "claude",
+      "model": "auto",
+      "effort": "medium"
+    },
+    "releaser": {
+      "engine": "inline"
+    }
+  },
+  "testing": {
+    "database": "real",
+    "databaseUrlEnv": "TEST_DATABASE_URL",
+    "browser": "ego-browser",
+    "portRange": [10001, 10010],
+    "commands": {
+      "install": "",
+      "static": "",
+      "regression": ""
+    },
+    "regressionDir": "tests/regression"
+  },
+  "pr": {
+    "draft": true,
+    "deleteBranch": true
+  },
+  "deploy": {
+    "environments": []
+  },
+  "guardrails": {
+    "maxConcurrentWorkItems": 3,
+    "maxAutofixAttempts": 3,
+    "confirmEachRun": true
+  }
+}
