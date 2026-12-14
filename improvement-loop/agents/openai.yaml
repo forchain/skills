@@ -1,0 +1,4 @@
+interface:
+  display_name: "Improvement Loop"
+  short_description: "Review practice and improve project instructions and shared skills"
+  default_prompt: "Use $improvement-loop to review this session or manual task independently, identify scoped improvements, and propose authorized project and shared skill changes; or generalize an existing workflow by intent."

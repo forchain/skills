@@ -4,8 +4,8 @@
 
 这个示例来自一次真实转换：原工作流只在一个项目里成立，目标是让它能在任何项目里配置执行。结果拆成两个可复用技能：
 
-- `autonomous-delivery-loop`：流程本身；
-- `workflow-generalizer`：把类似工作流泛化的方法。
+- `delivery-loop`：流程本身；
+- `improvement-loop`：把类似工作流泛化的方法。
 
 ## 原始工作流
 
@@ -48,7 +48,7 @@
 ## 迁移后的技能结构
 
 ```text
-autonomous-delivery-loop/
+delivery-loop/
   SKILL.md
   agents/openai.yaml
   references/configuration.md   # schema、默认、探测、状态
@@ -70,4 +70,4 @@ autonomous-delivery-loop/
 - 把每个绑定落到配置键、默认值或探测方式，三者至少有一个。
 - 配置分三层：项目配置、全局默认、运行状态；密钥只进环境变量。
 - 生成的技能自带计划审阅门、配置记忆、门禁证据和非阻塞规则。
-- 用第二个技能（`workflow-generalizer`）把这次方法固化，下一次转换不用从零开始。
+- 用第二个技能（`improvement-loop`）把这次方法固化，下一次转换不用从零开始。

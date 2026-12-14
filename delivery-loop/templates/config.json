@@ -19,7 +19,11 @@
       "enabled": true,
       "intervalMinutes": 10,
       "assignee": "@me",
-      "ignoreLabels": ["needs-info", "wontfix", "duplicate"],
+      "ignoreLabels": [
+        "needs-info",
+        "wontfix",
+        "duplicate"
+      ],
       "rollupIssues": []
     },
     {
@@ -78,7 +82,10 @@
     "database": "real",
     "databaseUrlEnv": "TEST_DATABASE_URL",
     "browser": "ego-browser",
-    "portRange": [10001, 10010],
+    "portRange": [
+      10001,
+      10010
+    ],
     "commands": {
       "install": "",
       "preflight": "",
@@ -88,7 +95,8 @@
     },
     "fullRegressionPaths": [],
     "maxRunSeconds": 0,
-    "regressionDir": "tests/regression"
+    "regressionDir": "tests/regression",
+    "pageRegression": true
   },
   "pr": {
     "draft": true,
@@ -96,7 +104,8 @@
   },
   "deploy": {
     "perItem": true,
-    "environments": []
+    "environments": [],
+    "skipApproved": false
   },
   "guardrails": {
     "maxConcurrentWorkItems": 3,

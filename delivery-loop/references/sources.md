@@ -87,7 +87,7 @@ gh issue list --assignee <assignee> --state open --limit 100 \
 gh issue view <number> --comments --json number,title,comments
 ```
 
-**去重：** 只处理 id 大于 `state.sources["issue-comments:<number>"].lastCommentId` 的评论；处理完更新游标和 `lastSeenAt`。
+**去重：** 遍历所有分页，按任务源实例和评论稳定 ID 去重，不比较不透明 ID 的大小；覆盖同一时间戳和重叠页。先持久化可恢复的处理记录，再推进时间边界或分页游标；重放时已记录的评论不再派发。
 
 **归一化：**
 

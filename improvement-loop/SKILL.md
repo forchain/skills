@@ -1,12 +1,25 @@
 ---
-name: workflow-generalizer
-description: "Use when the user has a workflow that is tightly bound to one project — a long prompt, runbook, CLAUDE.md/AGENTS.md section, script, or existing skill — and wants it turned into a reusable, configurable skill for any project; triggers include 工作流泛化, 把项目专用流程做成通用技能, 抽取绑定, 生成可配置 skill, and migrating an existing workflow to another project."
-summary: "Turn a project-bound workflow into a reusable, configurable skill by separating invariants from bindings, naming roles, designing a config surface with defaults, and validating the result."
+name: improvement-loop
+description: "Use for an independent retrospective of a manual task or AI collaboration, including mid-run or end-of-round review, or to generalize an existing workflow into a reusable skill. Triggers include 复盘, 改进闭环, 工作流泛化, and improve project instructions or shared skills."
+summary: "Review practice and propose scoped project and shared-skill improvements, or generalize an existing workflow by intent."
 ---
 
-# 工作流泛化器
+# 改进闭环
 
-把一个跟项目绑定的工作流，变成任何项目都能配置执行的技能。核心动作是**分离**：保留流程的不变量，把项目细节移到配置面。
+从当前实践独立复盘，按范围提出项目和共享技能改进；按需将已有工作流按意图泛化。
+
+## 首次执行前的可信更新
+
+在任何项目操作之前，从已验证的安装记录或明确配置取得可信 Git 来源、已合并跟踪分支、已安装提交、实际安装根目录与本会话唯一 ID。首次调用本技能时运行：
+
+```bash
+python3 <skill-dir>/scripts/update_skills.py --remote <trusted-remote> --branch <merged-branch> --revision <installed-commit> --install-root <install-root> --session <session-id> --entry improvement-loop --state-dir <private-state-dir>
+```
+
+若返回 `needs-confirmation`（退出码 2），停止业务操作。读取返回的 `entry_path` 下完整新版 `SKILL.md` 和本次需要的全部资源，核对该目录内容的 `entry_digest`；不能读取或验证时保持阻断。实际读入后，以相同参数重新运行并附 `--confirm <entry_digest>`；只有 `confirmed` 后才从新版入口重新开始，不再次触发更新。确认是 Agent 对实际读取的声明，脚本无法证明理解或读取，不得仅复制输出冒充读取。更新期间不得切换在途任务；失败可用相同参数加 `--abort` 恢复旧版。
+
+如本会话已实际加载并独立核验相同目录摘要，可首次传入 `--loaded-digest <digest>`；无更新且匹配时无需确认步骤。宿主有真实重载接口时可用 `--reload-command <host-command>`，仅在宿主已加载请求的版本时返回 `LOADED <revision>`。各入口首次调用分别检查，同一入口同会话可复用成功结果；新会话重新检查。来源或基线不可信、校验失败、冲突或无法加载时暂停，不能静默使用旧版；检查不扩大授权。提案须先合并到可信分支才能采用。
+
 
 ## 语言
 
@@ -17,7 +30,18 @@ summary: "Turn a project-bound workflow into a reusable, configurable skill by s
 - **默认值（Default）**：用户不想逐项配置时采用的合理方案。
 - **预览（Preview）**：写文件或执行前，把技能树、配置 schema、默认值、绑定映射给用户确认。
 
-## 流程
+
+## 独立实践复盘
+
+用户可在任何项目、手动工单或普通 AI 会话中直接调用；无需 delivery-loop、计划、工作项、状态或结构化日志，不为补记录启动交付或重跑任务。确定本轮证据截止点，读取当前会话的相关问题、建议、调整和验证，按需结合已有工单、代码、提交、测试及项目指令；标明观察、推断、覆盖范围和缺口，不虚构技能运行失败。中途复盘不停止在途工作，也不撤销授权。
+
+逐项关联任务、错误判断、纠正、结果及当时权限，判断拟议规则能否在同等权限下避免介入。区分缺规则、规则未遵守、技能缺陷、工具限制和一次性业务取舍；已有规则优先修执行或验证，保留必要审批。记录人群、工具、理由、反例和目标，区分团队规则、工具限定规则、个人偏好和可迁移机制。
+
+定位项目中受版本控制且实际生效的指令及覆盖关系；团队规则形成一个项目 PR，工具专属内容明确触发条件，个人偏好仅建议个人配置。定位可信技能源码仓库并检查上游是否已修复；将脱敏最小复现、原则和验收场景汇入一个技能 PR，可同时修改两个技能。不得以安装副本代替上游，也不得跨仓泄漏项目身份、私有对话或工单。
+
+两个仓库分别核验远程、账号、权限、基线、分支规则和校验，在隔离工作区操作，不带产品改动。先按证据和既有 PR 去重，逐项取得共享技能改动的明确批准；无适用改动不创建空 PR。目标或权限不明时只暂停该侧，失败侧可单独恢复。汇报每侧链接或跳过原因、未采纳原因、待决定事项，区分提议、合并和本地生效。拒绝后不对同一证据反复提示。可选使用 reflect 或已有知识库维护技能，缺失时仍需完成分析。
+
+## 流程：按意图泛化
 
 ### 0. 捕获源工作流
 
@@ -35,9 +59,9 @@ python3 <skill-dir>/scripts/scan_bindings.py <workflow-file>
 
 把候选逐条放入表格：
 
-| 原文 | 判定 | 泛化后 |
-| --- | --- | --- |
-| ... | 不变量 / 绑定 | 保留为步骤 / 配置键 + 取得方式 |
+| 证据 | 问题与意图 | 适用条件 | 当前实现与替代 | 判定 | 泛化后 |
+| --- | --- | --- | --- | --- | --- |
+| ... | ... | ... | ... | 不变量 / 项目绑定 / 可选策略 / 环境约束 | 保留 / 合并 / 删除 / 替换及影响 |
 
 判定测试：**换一个项目，这句话还成立吗？** 提到具体仓库、分支、issue、环境、主机、端口、模型、路径、凭证的，都是绑定。
 
@@ -47,7 +71,7 @@ python3 <skill-dir>/scripts/scan_bindings.py <workflow-file>
 
 ### 2. 命名角色
 
-把每个动作归给一个角色。角色表包含：职责、输入、输出、写边界、升级路径。至少区分调度者、执行者、验收者、发布者；巡检可以是调度者的子过程，也可以是独立角色。
+把每个动作归给一个角色。角色表包含：职责、输入、输出、写边界、升级路径。依据源流程需要选择角色；只读调研无需发布者或部署者。
 
 **完成条件：** 每个步骤都有角色；没有无主步骤；写操作有隔离边界。
 
@@ -85,7 +109,7 @@ python3 <skill-dir>/scripts/scan_bindings.py <workflow-file>
 - 用角色和主导词组织正文；把只在部分分支需要的细节放到 `references/`；
 - 配置 schema、默认值、探测命令放 `references/configuration.md`；
 - 派发/隔离/监督等平台细节放 `references/dispatch.md`；
-- 生成技能必须自带：配置记忆、计划审阅门、角色分工、门禁证据、卡点自愈。
+- 按源流程需要生成配置记忆、计划审阅门、角色分工、门禁证据和失败处理，不引入无关发布能力。
 
 **完成条件：** 技能目录完整；`python3 scripts/validate_skills.py` 通过；全文搜索源项目的仓库名、issue 号、分支名、主机名、端口、凭证，只允许出现在标注为「来源示例」的文档里。
 
@@ -100,7 +124,7 @@ python3 <skill-dir>/scripts/scan_bindings.py <workflow-file>
 - 首次运行会问的少量问题；
 - 验证结果和已知风险。
 
-等待明确批准。用户改动后重新生成预览。
+对改变行为的合并、删除和替换等待明确批准。证据不足标明推断，关键歧义集中询问。用户改动后重新生成预览。
 
 **完成条件：** 用户明确批准。
 
@@ -150,5 +174,5 @@ python3 scripts/validate_skills.py
 
 ## 参考
 
-- `references/worked-example.md`：把一个「反馈→修复→验收→合并→部署」工作流泛化成 `autonomous-delivery-loop` 的完整映射。
+- `references/worked-example.md`：把一个「反馈→修复→验收→合并→部署」工作流泛化成 `delivery-loop` 的完整映射。
 - `templates/skill-outline.md`：生成技能的骨架。
