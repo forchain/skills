@@ -44,7 +44,7 @@
 
 上行命令按 workbench 适配器执行（见 `references/workbenches.md`）：Orca worker 用 `orca orchestration ask`，Orca 终端角色用 `orca orchestration send --to <orchestrator handle>`，Herdr 用提示调度者的 role 或窗格。`<orchestrator handle>` 必须是真实的终端 handle 或 dispatch ID。
 
-`<orchestrator handle>` 必须是调度者真实的终端 handle（例如 `term_…`）或 dispatch ID。终端模式下 `orchestrator` 这个词和邮箱都没有收件箱；用错地址的报告会丢失。角色没有可用的上行通道是派发缺陷，先修通道再发任务。
+`<orchestrator handle>` 必须是调度者真实的终端 handle（例如 `term_…`）或 dispatch ID。禁止用字面占位符。另设状态收件箱时，按 [工作台适配](workbenches.md) 验证实际路由。角色没有可用的上行通道是派发缺陷，先修通道再发任务。
 
 长提示通过文件传递，避免多行引号被 shell 破坏：
 
@@ -162,8 +162,8 @@ PR：<n>
 - 停住判定：停在确认/提问超过 10 分钟；连续两轮无新输出且无活动迹象（状态栏静止、无工具调用、无 token 增长）。读 tail 快照做 diff；仅 cursor 不变不算停住，因为本机 cursor 可能不动。
 - 从输出内容判断，不要只看 cursor。Claude TUI 可能在思考、流式输出或跑工具时保持 cursor 静止；那是进展。
 - 提醒一次；仍无进展则按 `maxAutofixAttempts` 暂停并上报。
-- 角色交接时立即更新 handle；只监督新角色，不再轮询旧角色。交接前先停旧角色、释放它的端口租约、回收它的工作区；新角色仍用 `new-child` 挂在同一棵树下，不另开顶层。
-- 安静 tick 不汇报。
+- 角色交接按 [唯一写入者](supervision.md) 冻结旧写入、保存现场、确认新角色后更新 handle。资源保留至交付或终止，按下节回收。新角色仍用 `new-child` 挂在同一棵树下，不另开顶层。
+- 安静轮次按已批准的汇报节奏处理。
 - 监督在合并、失败或安静 tick 后都不结束；只切换阶段（监督或巡检），不改变节奏。
 
 ## 清理
