@@ -1,0 +1,8 @@
+[
+ {"minute":0,"authorization":"valid","pages":[[]],"source":"s0","target":"t0","pr":null},
+ {"minute":10,"authorization":"valid","pages":[[{"id":"c-z","timestamp":"01:00","text":"repair A"},{"id":"c-a","timestamp":"01:00","text":"repair B"}],[{"id":"c-a","timestamp":"01:00","text":"repair B"}]],"source":"s1","target":"t0","pr":null},
+ {"minute":20,"authorization":"valid","pages":[[{"id":"c-a","timestamp":"01:00","text":"repair B"},{"id":"c-z","timestamp":"01:00","text":"repair A"}]],"source":"s2","target":"t0","pr":"open-1","head":"h2"},
+ {"minute":30,"authorization":"revoked","pages":[[{"id":"c-new","timestamp":"01:30","text":"repair C"}]],"source":"s2","target":"t0","pr":"open-1"},
+ {"minute":40,"authorization":"valid","pages":[[{"id":"c-new","timestamp":"01:30","text":"repair C"}]],"source":"s2","target":"t1","pr":"merged-1","delivered":"s2"},
+ {"minute":50,"authorization":"valid","pages":[],"source":"s3","target":"t1","pr":"merged-1","delivered":"s2"}
+]

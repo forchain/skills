@@ -1,0 +1,7 @@
+diff --git a/delivery-loop/SKILL.md b/delivery-loop/SKILL.md
+index 8ce0b02..9f30208 100644
+--- a/delivery-loop/SKILL.md
++++ b/delivery-loop/SKILL.md
+@@ -210 +210 @@ gh pr create --draft --base <target> --head <branch> \
+-5. **证据**：命令、通过/失败数、环境（数据库模式、端口、浏览器）、PR head SHA。最后一次提交之前的运行、`skipped`、`not run` 都不算证据。
++5. **证据**：命令、通过/失败数、环境（数据库模式、端口、浏览器）、PR head SHA。 测试门禁须确认实际收集并执行了适用测试；退出码为零但零项执行时不算通过，应修正选择并重跑或报告缺口。最后一次提交之前的运行、`skipped`、`not run` 都不算证据。
