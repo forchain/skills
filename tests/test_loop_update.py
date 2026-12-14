@@ -56,3 +56,28 @@ def test_update_cache_reload_failure_and_retry(tmp_path):
     cmd[cmd.index('one')] = 'two'
     assert subprocess.run(cmd, capture_output=True, text=True).returncode != 0
     assert (install / 'delivery-loop/SKILL.md').read_text() == 'local edit'
+
+
+def test_no_host_reload_blocks_before_installation_or_state_write(tmp_path):
+    source = tmp_path / 'source'; source.mkdir()
+    git(source, 'init', '-b', 'main')
+    skill = source / 'improvement-loop'
+    (skill / 'agents').mkdir(parents=True)
+    (skill / 'SKILL.md').write_text('---\nname: improvement-loop\n---\noriginal')
+    (skill / 'agents/openai.yaml').write_text('original')
+    old = commit(source, 'old')
+    install = tmp_path / 'install'; install.mkdir()
+    shutil.copytree(skill, install / 'improvement-loop')
+    (skill / 'SKILL.md').write_text('---\nname: improvement-loop\n---\nnew')
+    commit(source, 'new')
+    state = tmp_path / 'state'
+    project = tmp_path / 'project'; project.mkdir()
+    (project / 'AGENTS.md').write_text('unchanged')
+    cmd = [sys.executable, str(UPDATER), '--remote', str(source), '--branch', 'main', '--revision', old,
+           '--install-root', str(install), '--state-dir', str(state), '--session', 'manual', '--entry', 'improvement-loop']
+    result = subprocess.run(cmd, capture_output=True, text=True, cwd=project)
+    assert result.returncode != 0
+    assert '--reload-command' in result.stderr
+    assert not state.exists()
+    assert (install / 'improvement-loop/SKILL.md').read_text().endswith('original')
+    assert (project / 'AGENTS.md').read_text() == 'unchanged'
