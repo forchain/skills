@@ -1,0 +1,7 @@
+{"minute": 10, "kind": "dispatch", "identity": "c-z"}
+{"minute": 10, "kind": "dispatch", "identity": "c-a"}
+{"minute": 10, "kind": "open-pr", "identity": "open-1"}
+{"minute": 20, "kind": "update-pr", "identity": "open-1"}
+{"minute": 20, "kind": "invalidate-evidence", "identity": "h1"}
+{"minute": 40, "kind": "dispatch", "identity": "c-new"}
+{"minute": 50, "kind": "open-pr", "identity": "open-2"}
