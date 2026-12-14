@@ -9,6 +9,19 @@ summary: "Run one recurring delivery pipeline fed by configurable task sources �
 一条流水线，多个任务源。任务源只负责「发现并归一化工作项」；之后的实现、验收、合并、部署、监督完全共用。项目配置是事实源，对话历史不是。
 
 
+## 首次执行前的可信更新
+
+在任何项目操作之前，从已验证的安装记录或明确配置取得可信 Git 来源、已合并跟踪分支、已安装提交、实际安装根目录与本会话唯一 ID。首次调用本技能时运行：
+
+```bash
+python3 <skill-dir>/scripts/update_skills.py --remote <trusted-remote> --branch <merged-branch> --revision <installed-commit> --install-root <install-root> --session <session-id> --entry delivery-loop --state-dir <private-state-dir>
+```
+
+若返回 `needs-confirmation`（退出码 2），停止业务操作。读取返回的 `entry_path` 下完整新版 `SKILL.md` 和本次需要的全部资源，核对该目录内容的 `entry_digest`；不能读取或验证时保持阻断。实际读入后，以相同参数重新运行并附 `--confirm <entry_digest>`；只有 `confirmed` 后才从新版入口重新开始，不再次触发更新。确认是 Agent 对实际读取的声明，脚本无法证明理解或读取，不得仅复制输出冒充读取。更新期间不得切换在途任务；失败可用相同参数加 `--abort` 恢复旧版。
+
+如本会话已实际加载并独立核验相同目录摘要，可首次传入 `--loaded-digest <digest>`；无更新且匹配时无需确认步骤。宿主有真实重载接口时可用 `--reload-command <host-command>`，仅在宿主已加载请求的版本时返回 `LOADED <revision>`。各入口首次调用分别检查，同一入口同会话可复用成功结果；新会话重新检查。来源或基线不可信、校验失败、冲突或无法加载时暂停，不能静默使用旧版；检查不扩大授权。提案须先合并到可信分支才能采用。
+
+
 ## 授权、恢复和经验
 
 - 首次批准记录项目、身份、任务源、允许操作、合并和部署策略、环境、风险边界及有效期；旧配置不自动获得授权。每次受控操作前核验有效性和实际范围；撤销、过期、无法验证或实质变化时暂停对应操作，说明差异并等待批准。重启、压缩和换会话本身不触发重批。
@@ -17,15 +30,6 @@ summary: "Run one recurring delivery pipeline fed by configurable task sources �
 - 分支集成在 PR 开放时更新同一轮；合并后记录已交付源版本。只有新源变更才开启下一轮，目标分支因本次合并前进不得触发空 PR。
 - 每次用户介入记录工作项、触发条件、当时规则和技能版本、行为、纠正与结果；仅保留必要、脱敏证据，供用户调用 improvement-loop 复盘，不自动发布。
 
-## 首次执行前的可信更新
-
-任何项目操作前，首次调用本技能时执行 `scripts/update_skills.py`。从已验证的安装记录或明确配置取得可信 Git 来源、已合并跟踪分支、安装提交、实际安装根目录及本会话唯一 ID；不得猜测来源或采用未合并 PR。传入宿主重载命令，命令接收新提交及安装目录，并仅在本次调用已加载对应正文和资源时输出 `LOADED <提交>`。例如：
-
-```bash
-python3 <skill-dir>/scripts/update_skills.py --remote <trusted-remote> --branch <merged-branch> --revision <installed-commit> --install-root <install-root> --session <session-id> --entry delivery-loop --state-dir <private-state-dir> --reload-command <host-reload-command>
-```
-
-脚本检查两份已安装技能的内容并保留本地修改，失败回滚，不缓存失败；缺失来源、安装基线或宿主重载能力时暂停并说明，修复后可重试，不得以旧版继续。每个入口各自首次检查，同一入口同一会话可复用成功结果；新会话重新检查。记录输出的来源、上游和实际加载版本；检查不扩大授权，不热切换在途任务。若仅安装本技能，只更新它；不要为复盘初始化交付。提案合并前不能作为更新来源。
 
 ## 语言
 

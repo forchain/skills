@@ -4,9 +4,22 @@ description: "Use for an independent retrospective of a manual task or AI collab
 summary: "Review practice and propose scoped project and shared-skill improvements, or generalize an existing workflow by intent."
 ---
 
-# 工作流泛化器
+# 改进闭环
 
-把一个跟项目绑定的工作流，变成任何项目都能配置执行的技能。核心动作是**分离**：保留流程的不变量，把项目细节移到配置面。
+从当前实践独立复盘，按范围提出项目和共享技能改进；按需将已有工作流按意图泛化。
+
+## 首次执行前的可信更新
+
+在任何项目操作之前，从已验证的安装记录或明确配置取得可信 Git 来源、已合并跟踪分支、已安装提交、实际安装根目录与本会话唯一 ID。首次调用本技能时运行：
+
+```bash
+python3 <skill-dir>/scripts/update_skills.py --remote <trusted-remote> --branch <merged-branch> --revision <installed-commit> --install-root <install-root> --session <session-id> --entry improvement-loop --state-dir <private-state-dir>
+```
+
+若返回 `needs-confirmation`（退出码 2），停止业务操作。读取返回的 `entry_path` 下完整新版 `SKILL.md` 和本次需要的全部资源，核对该目录内容的 `entry_digest`；不能读取或验证时保持阻断。实际读入后，以相同参数重新运行并附 `--confirm <entry_digest>`；只有 `confirmed` 后才从新版入口重新开始，不再次触发更新。确认是 Agent 对实际读取的声明，脚本无法证明理解或读取，不得仅复制输出冒充读取。更新期间不得切换在途任务；失败可用相同参数加 `--abort` 恢复旧版。
+
+如本会话已实际加载并独立核验相同目录摘要，可首次传入 `--loaded-digest <digest>`；无更新且匹配时无需确认步骤。宿主有真实重载接口时可用 `--reload-command <host-command>`，仅在宿主已加载请求的版本时返回 `LOADED <revision>`。各入口首次调用分别检查，同一入口同会话可复用成功结果；新会话重新检查。来源或基线不可信、校验失败、冲突或无法加载时暂停，不能静默使用旧版；检查不扩大授权。提案须先合并到可信分支才能采用。
+
 
 ## 语言
 
@@ -17,15 +30,6 @@ summary: "Review practice and propose scoped project and shared-skill improvemen
 - **默认值（Default）**：用户不想逐项配置时采用的合理方案。
 - **预览（Preview）**：写文件或执行前，把技能树、配置 schema、默认值、绑定映射给用户确认。
 
-## 首次执行前的可信更新
-
-任何项目操作前，首次调用本技能时执行 `scripts/update_skills.py`。从已验证的安装记录或明确配置取得可信 Git 来源、已合并跟踪分支、安装提交、实际安装根目录及本会话唯一 ID；不得猜测来源或采用未合并 PR。传入宿主重载命令，命令接收新提交及安装目录，并仅在本次调用已加载对应正文和资源时输出 `LOADED <提交>`。例如：
-
-```bash
-python3 <skill-dir>/scripts/update_skills.py --remote <trusted-remote> --branch <merged-branch> --revision <installed-commit> --install-root <install-root> --session <session-id> --entry improvement-loop --state-dir <private-state-dir> --reload-command <host-reload-command>
-```
-
-脚本检查两份已安装技能的内容并保留本地修改，失败回滚，不缓存失败；缺失来源、安装基线或宿主重载能力时暂停并说明，修复后可重试，不得以旧版继续。每个入口各自首次检查，同一入口同一会话可复用成功结果；新会话重新检查。记录输出的来源、上游和实际加载版本；检查不扩大授权，不热切换在途任务。若仅安装本技能，只更新它；不要为复盘初始化交付。提案合并前不能作为更新来源。
 
 ## 独立实践复盘
 

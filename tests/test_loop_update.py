@@ -58,7 +58,7 @@ def test_update_cache_reload_failure_and_retry(tmp_path):
     assert (install / 'delivery-loop/SKILL.md').read_text() == 'local edit'
 
 
-def test_no_host_reload_blocks_before_installation_or_state_write(tmp_path):
+def test_agent_prepare_confirm_and_abort(tmp_path):
     source = tmp_path / 'source'; source.mkdir()
     git(source, 'init', '-b', 'main')
     skill = source / 'improvement-loop'
@@ -71,13 +71,57 @@ def test_no_host_reload_blocks_before_installation_or_state_write(tmp_path):
     (skill / 'SKILL.md').write_text('---\nname: improvement-loop\n---\nnew')
     commit(source, 'new')
     state = tmp_path / 'state'
-    project = tmp_path / 'project'; project.mkdir()
-    (project / 'AGENTS.md').write_text('unchanged')
     cmd = [sys.executable, str(UPDATER), '--remote', str(source), '--branch', 'main', '--revision', old,
            '--install-root', str(install), '--state-dir', str(state), '--session', 'manual', '--entry', 'improvement-loop']
-    result = subprocess.run(cmd, capture_output=True, text=True, cwd=project)
-    assert result.returncode != 0
-    assert '--reload-command' in result.stderr
-    assert not state.exists()
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    assert result.returncode == 2
+    prepared = json.loads(result.stdout)
+    assert prepared['status'] == 'needs-confirmation'
+    assert (Path(prepared['entry_path']) / 'SKILL.md').read_text().endswith('new')
+    assert subprocess.run(cmd + ['--confirm', 'wrong'], capture_output=True).returncode != 0
+    assert subprocess.run(cmd + ['--abort'], capture_output=True).returncode == 0
     assert (install / 'improvement-loop/SKILL.md').read_text().endswith('original')
-    assert (project / 'AGENTS.md').read_text() == 'unchanged'
+    prepared = json.loads(subprocess.run(cmd, capture_output=True, text=True).stdout)
+    result = subprocess.run(cmd + ['--confirm', prepared['entry_digest']], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['status'] == 'confirmed'
+    assert json.loads(subprocess.run(cmd, capture_output=True, text=True, check=True).stdout)['status'] == 'cached'
+
+
+def test_abort_preserves_changes_after_prepare(tmp_path):
+    source = tmp_path / 'source'; source.mkdir(); git(source, 'init', '-b', 'main')
+    skill = source / 'delivery-loop'; (skill / 'agents').mkdir(parents=True)
+    (skill / 'SKILL.md').write_text('---\nname: delivery-loop\n---\nold')
+    (skill / 'agents/openai.yaml').write_text('old')
+    old = commit(source, 'old')
+    install = tmp_path / 'install'; install.mkdir(); shutil.copytree(skill, install / 'delivery-loop')
+    (skill / 'SKILL.md').write_text('---\nname: delivery-loop\n---\nnew'); commit(source, 'new')
+    cmd = [sys.executable, str(UPDATER), '--remote', str(source), '--branch', 'main', '--revision', old,
+           '--install-root', str(install), '--state-dir', str(tmp_path / 'state'), '--session', 's', '--entry', 'delivery-loop']
+    assert subprocess.run(cmd, capture_output=True).returncode == 2
+    path = install / 'delivery-loop/SKILL.md'; path.write_text('local work')
+    result = subprocess.run(cmd + ['--abort'], capture_output=True, text=True)
+    assert result.returncode != 0
+    assert path.read_text() == 'local work'
+
+
+def test_unchanged_loaded_entry_needs_no_confirmation(tmp_path):
+    import hashlib
+    source = tmp_path / 'source'; source.mkdir(); git(source, 'init', '-b', 'main')
+    skill = source / 'delivery-loop'; (skill / 'agents').mkdir(parents=True)
+    (skill / 'SKILL.md').write_text('---\nname: delivery-loop\n---\ncurrent')
+    (skill / 'agents/openai.yaml').write_text('current')
+    revision = commit(source, 'current')
+    install = tmp_path / 'install'; install.mkdir(); shutil.copytree(skill, install / 'delivery-loop')
+    loaded = install / 'delivery-loop'
+    h = hashlib.sha256()
+    for path in sorted(loaded.rglob('*')):
+        if path.is_file():
+            h.update(str(path.relative_to(loaded)).encode() + b'\0')
+            h.update(str(path.stat().st_mode & 0o111).encode() + b'\0')
+            h.update(path.read_bytes() + b'\0')
+    cmd = [sys.executable, str(UPDATER), '--remote', str(source), '--branch', 'main', '--revision', revision,
+           '--install-root', str(install), '--state-dir', str(tmp_path / 'state'), '--session', 's', '--entry', 'delivery-loop', '--loaded-digest', h.hexdigest()]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['status'] == 'unchanged'

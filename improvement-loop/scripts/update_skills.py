@@ -2,8 +2,8 @@
 """Synchronize installed loop skills from an explicitly trusted Git remote.
 
 The caller supplies a session id, trusted remote, branch, installed revision and
-host reload command. A reload command must print exactly LOADED <revision>.
-No project operation should run unless this command exits successfully.
+optionally a host reload command. Without one, prepare returns a digest and
+requires the agent to read the installed instructions before confirmation.
 """
 import argparse
 import ast
@@ -64,7 +64,10 @@ def main():
     p.add_argument('--session', required=True)
     p.add_argument('--entry', required=True, choices=SKILLS)
     p.add_argument('--state-dir', required=True)
-    p.add_argument('--reload-command', nargs='+', required=True, help='host command, passed revision and installed paths')
+    p.add_argument('--loaded-digest', help='digest of the already loaded entry, if verified')
+    p.add_argument('--confirm', help='digest of the entry the agent has read after prepare')
+    p.add_argument('--abort', action='store_true', help='restore the previous installation after prepare')
+    p.add_argument('--reload-command', nargs='+', help='host command, passed revision and installed paths')
     a = p.parse_args()
     if not re.fullmatch(r'[0-9a-fA-F]{40,64}', a.revision):
         raise ValueError('installed revision must be a full commit hash')
@@ -77,6 +80,40 @@ def main():
         marker = state / (key + '.json')
         install_key = hashlib.sha256((str(root) + '\0' + a.remote + '\0' + a.branch).encode()).hexdigest()
         installed_record = state / ('installed-' + install_key + '.json')
+        pending_file = state / ('pending-' + install_key + '.json')
+        if pending_file.exists():
+            pending = json.loads(pending_file.read_text())
+            if pending['key'] != key:
+                raise ValueError('another entry has an unconfirmed update')
+            if a.abort:
+                actual = {name: digest(Path(path)) for name, path in pending['paths'].items()}
+                if actual != pending['record']['hashes']:
+                    raise ValueError('installation changed after prepare; refusing to overwrite local work')
+                for item in pending['backups'].values():
+                    path, backup = Path(item['path']), Path(item['backup'])
+                    if path.exists():
+                        shutil.rmtree(path)
+                    os.replace(backup, path)
+                pending_file.unlink()
+                print(json.dumps({'status': 'aborted'}))
+                return
+            if not a.confirm:
+                print(json.dumps({'status': 'needs-confirmation', **pending['public']}))
+                return 2
+            actual = {name: digest(Path(path)) for name, path in pending['paths'].items()}
+            if actual != pending['record']['hashes'] or a.confirm != actual[a.entry]:
+                raise ValueError('confirmation digest does not match prepared installation')
+            for file, value in ((marker, pending['record']), (installed_record, pending['record'])):
+                temp = file.with_suffix('.tmp')
+                temp.write_text(json.dumps(value))
+                os.replace(temp, file)
+            for item in pending['backups'].values():
+                shutil.rmtree(item['backup'])
+            pending_file.unlink()
+            print(json.dumps({'status': 'confirmed', **pending['record']}))
+            return
+        if a.confirm or a.abort:
+            raise ValueError('no prepared update to confirm or abort')
         installed = {}
         for skill in SKILLS:
             matches = [root / n for n in (skill, LEGACY[skill]) if (root / n).exists()]
@@ -136,20 +173,29 @@ def main():
                     if digest(backup) != digest(previous / (skill if (previous / skill).exists() else LEGACY[skill])):
                         raise ValueError(f'local changes during update: {path}')
                     os.replace(staged, path)
-                # The host must attest that this invocation actually loaded the instructions.
-                result = subprocess.run(a.reload_command + [revision] + [str(x) for x in installed.values()], capture_output=True, text=True, check=True)
-                if result.stdout.strip() != 'LOADED ' + revision:
-                    raise ValueError('host did not attest to loading the requested revision')
+                if a.reload_command:
+                    result = subprocess.run(a.reload_command + [revision] + [str(x) for x in installed.values()], capture_output=True, text=True, check=True)
+                    if result.stdout.strip() != 'LOADED ' + revision:
+                        raise ValueError('host did not attest to loading the requested revision')
                 for skill, new in changed.items():
                     if digest(installed[skill]) != digest(new):
                         raise ValueError(f'installed skill changed during reload: {skill}')
                 record = {'source': a.remote, 'branch': a.branch, 'revision': revision, 'hashes': {s: digest(path) for s, path in installed.items()}}
-                temp_marker = marker.with_suffix('.tmp')
-                temp_marker.write_text(json.dumps(record))
-                os.replace(temp_marker, marker)
-                temp_record = installed_record.with_suffix('.tmp')
-                temp_record.write_text(json.dumps(record))
-                os.replace(temp_record, installed_record)
+                if not a.reload_command and (changed or a.loaded_digest != record['hashes'][a.entry]):
+                    public = {'source': a.remote, 'branch': a.branch, 'revision': revision,
+                              'entry_path': str(installed[a.entry]), 'entry_digest': record['hashes'][a.entry]}
+                    pending = {'key': key, 'record': record, 'public': public,
+                               'paths': {name: str(path) for name, path in installed.items()},
+                               'backups': {name: {'path': str(installed[name]), 'backup': str(path)} for name, path in backups.items()}}
+                    temp = pending_file.with_suffix('.tmp')
+                    temp.write_text(json.dumps(pending))
+                    os.replace(temp, pending_file)
+                    print(json.dumps({'status': 'needs-confirmation', **public}))
+                    return 2
+                for file in (marker, installed_record):
+                    temp = file.with_suffix('.tmp')
+                    temp.write_text(json.dumps(record))
+                    os.replace(temp, file)
             except BaseException:
                 marker.unlink(missing_ok=True)
                 for path in installed.values():
@@ -169,7 +215,7 @@ def main():
 
 if __name__ == '__main__':
     try:
-        main()
+        raise SystemExit(main())
     except (OSError, ValueError, SyntaxError, subprocess.CalledProcessError) as exc:
         print(f'update blocked: {exc}', file=__import__('sys').stderr)
         raise SystemExit(1)
