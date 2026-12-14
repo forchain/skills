@@ -1,5 +1,5 @@
 ---
-name: autonomous-delivery-loop
+name: delivery-loop
 description: "Use when the user wants an unattended, recurring delivery loop with configurable task sources: assigned issues, new comments on watched issues, and continuous source-branch integration with API co-validation. It takes work items through isolated implementation, a live draft PR, real-database regression, squash merge, and verified deployment. Triggers include 无人值守交付闭环, 自动巡检 issue, QA 反馈自动修复, 分支持续集成, API 联调, 自动开 PR 并合并部署, and adding another task source to an existing delivery workflow."
 summary: "Run one recurring delivery pipeline fed by configurable task sources — assigned issues, issue-comment feedback, or source-to-target branch integration — with role-based dispatch, live draft PRs, real-database regression, squash merges, and verified deployments, remembering the project's configuration across runs."
 ---
@@ -7,6 +7,25 @@ summary: "Run one recurring delivery pipeline fed by configurable task sources �
 # 无人值守交付闭环（多任务源）
 
 一条流水线，多个任务源。任务源只负责「发现并归一化工作项」；之后的实现、验收、合并、部署、监督完全共用。项目配置是事实源，对话历史不是。
+
+
+## 授权、恢复和经验
+
+- 首次批准记录项目、身份、任务源、允许操作、合并和部署策略、环境、风险边界及有效期；旧配置不自动获得授权。每次受控操作前核验有效性和实际范围；撤销、过期、无法验证或实质变化时暂停对应操作，说明差异并等待批准。重启、压缩和换会话本身不触发重批。
+- 空队列继续按节奏巡检；单项阻塞不影响独立工作。停止或授权到期后停止调度，汇报在途状态；宿主无法持续唤醒时明确报告。
+- 恢复时先核对实际工作项、分支、PR、当前提交证据和部署结果，决定续跑、补记或暂停；外部写入结果不明时不得盲目重放。当前 head 变化使旧证据失效。
+- 分支集成在 PR 开放时更新同一轮；合并后记录已交付源版本。只有新源变更才开启下一轮，目标分支因本次合并前进不得触发空 PR。
+- 每次用户介入记录工作项、触发条件、当时规则和技能版本、行为、纠正与结果；仅保留必要、脱敏证据，供用户调用 improvement-loop 复盘，不自动发布。
+
+## 首次执行前的可信更新
+
+任何项目操作前，首次调用本技能时执行 `scripts/update_skills.py`。从已验证的安装记录或明确配置取得可信 Git 来源、已合并跟踪分支、安装提交、实际安装根目录及本会话唯一 ID；不得猜测来源或采用未合并 PR。传入宿主重载命令，命令接收新提交及安装目录，并仅在本次调用已加载对应正文和资源时输出 `LOADED <提交>`。例如：
+
+```bash
+python3 <skill-dir>/scripts/update_skills.py --remote <trusted-remote> --branch <merged-branch> --revision <installed-commit> --install-root <install-root> --session <session-id> --entry delivery-loop --state-dir <private-state-dir> --reload-command <host-reload-command>
+```
+
+脚本检查两份已安装技能的内容并保留本地修改，失败回滚，不缓存失败；缺失来源、安装基线或宿主重载能力时暂停并说明，修复后可重试，不得以旧版继续。每个入口各自首次检查，同一入口同一会话可复用成功结果；新会话重新检查。记录输出的来源、上游和实际加载版本；检查不扩大授权，不热切换在途任务。若仅安装本技能，只更新它；不要为复盘初始化交付。提案合并前不能作为更新来源。
 
 ## 语言
 
@@ -64,11 +83,11 @@ summary: "Run one recurring delivery pipeline fed by configurable task sources �
 ## 硬规则
 
 1. **先配置，后执行。** 先读项目配置和全局默认；只问缺失项；确认后写入；后续运行直接复用。
-2. **先审计划，再开跑。** 每次新会话或配置变化，先向用户汇报执行计划并等待明确确认。批准后无人值守运行，直到用户停止或所有工作项结束。
+2. **先审计划，再开跑。** 首次或授权范围实质变化时，向用户汇报执行计划并等待明确确认。授权有效时跨会话恢复无需重新批准；空队列进入 Idle Patrol，直到用户停止或批准期限届满。
 3. **一个工作项 = 一个工作分支 = 一个草稿 PR。** 第一次本地提交就推送工作分支并开草稿 PR；之后每次提交都推到同一个 PR。持久工作项在源更新后复用同一分支和 PR。目标分支只经 PR 合并；先推工作分支（含 `branch-sync` 的 `<integrationPrefix><target>`），禁止直接 push 目标分支。
 4. **关闭规则按任务源。** 只有可关闭的一次性 issue 写 `Closes #N`；汇总 issue、评论反馈和分支集成都保持打开或只评论。
 5. **门禁要有当前提交上的证据。** 静态检查、真实数据库页面回归、全量回归；证据包含命令、结果、环境、PR head SHA。过期、跳过、禁用的检查不算绿。
-6. **页面回归用真库。** 页面测试连接真实测试数据库，不用 mock；本地端口从固定池 `10001–10010` 分配，避免随机端口反复授权。
+6. **页面回归用真库。** 页面测试连接真实测试数据库，不用 mock；本地端口从配置的 `testing.portRange` 分配，避免随机端口反复授权。
 7. **QA 说回归，就沉淀回归用例。** 对「未修复/未完成/回归」的反馈，先写失败回归用例（红），再修到绿，用例随 PR 入库。issue/PR 的「已修复」状态不能覆盖 QA 的回归报告；以可复现的失败为准。
 8. **分支优先。** `origin/<source>` 或 `origin/<target>` 前进时，停止在途工作，先同步并推送，再重跑受影响门禁；落后任一分支的绿色结果无效。
 9. **失败是流水线工作，不是停止条件。** 冲突、红灯、合并阻塞带确切错误回到实现者或验收者，循环到绿或升级。
@@ -83,7 +102,7 @@ summary: "Run one recurring delivery pipeline fed by configurable task sources �
 
 配置路径：
 
-- 项目配置：`.claude/pipelines/<workflow>/config.json`（`<workflow>` 默认 `autonomous-delivery-loop`）
+- 项目配置：`.claude/pipelines/<workflow>/config.json`（`<workflow>` 默认 `delivery-loop`）
 - 运行状态：同目录 `state.json`（加入 `.gitignore`）
 - 全局默认：`~/.claude/pipelines/<workflow>/defaults.json`
 
@@ -98,9 +117,9 @@ python3 <skill-dir>/scripts/detect_workbench.py <project-root> --workflow <workf
 
 如果文件缺失或不完整：
 
-1. 自动探测并提议：仓库、默认分支、静态/回归命令、浏览器、数据库环境变量、测试命令、部署候选、可用 workbench，以及**已存在的旧配置**（`.claude/pipelines/delivery-loop/config.json` 或 `workflows/<name>/roles.json`）。
+1. 自动探测并提议：仓库、默认分支、静态/回归命令、浏览器、数据库环境变量、测试命令、部署候选、可用 workbench，以及**已存在的旧配置**（`.claude/pipelines/autonomous-delivery-loop/config.json`、历史同名配置或 `workflows/<name>/roles.json`）。
 2. 发现旧配置时，按 `references/configuration.md` 的迁移表映射，把映射结果放进计划里让用户确认；不要静默写入。
-3. 用一条消息给出**推荐默认**和需要用户确认的少量未知项。最小必填只有四项：`branches.target`、至少一个启用的任务源及其参数、`testing.commands.static`、`testing.commands.regression`；没有部署时让用户明确同意跳过。
+3. 用一条消息给出**推荐默认**和需要用户确认的少量未知项。最小必填只有四项：`branches.target`、至少一个启用的任务源及其参数、`testing.commands.static`、`testing.commands.regression`；没有部署时让用户明确同意跳过并记录 `deploy.skipApproved=true`。
 4. 只把用户确认的值写入项目配置，重跑检查直到退出 0。需要逐字段说明时读 `references/configuration.md`。
 5. 明确拒绝 GitHub/`gh` 之外且没有适配器的 tracker：停下来问用户，不要静默假设。
 
@@ -110,7 +129,7 @@ python3 <skill-dir>/scripts/detect_workbench.py <project-root> --workflow <workf
 
 ## 1. 计划审阅门
 
-在启动巡检或派发任何角色之前，发送一条计划消息并等待明确批准。计划包含：
+首次或授权范围实质变化时，在启动巡检或派发角色前发送计划并等待明确批准；有效授权恢复时核验范围，无需重批。计划包含：
 
 - 配置路径、来源和关键值；发现旧配置时的迁移结果；
 - 启用了哪些任务源、各自间隔和参数；
@@ -126,14 +145,14 @@ python3 <skill-dir>/scripts/detect_workbench.py <project-root> --workflow <workf
 
 计划哈希写入状态；同一计划恢复运行时不重复询问；配置、权限、任务源或计划变化时重新过门。
 
-**完成条件：** 用户在当前会话中明确批准。
+**完成条件：** 存在可验证且覆盖当前范围的有效授权。
 
 ## 2. 巡检与任务接入
 
 巡检者是**一个常驻会话**，按各任务源的 `intervalMinutes` 运行；默认 10 分钟，`branch-sync` 通常 60 分钟。每个 tick 复用同一会话，不按 tick 新建 agent/session。每个 tick：
 
 1. 对每个启用的任务源运行发现查询（见 `references/sources.md`）：分配 issue、反馈评论、分支 hash 与冲突 PR。
-2. 与状态比较：新 issue 号、比 `lastCommentId` 更新的评论、变化的 `updatedAt`、前进的分支 hash。判定集成是否最新用 `integratedSource` 或 `git merge-base --is-ancestor`，不要直接比较 PR head 和 source hash（squash 后永远不相等）。
+2. 与状态比较：新 issue 号、以稳定身份去重的评论（分页重叠与同时间戳均需覆盖）、变化的 `updatedAt`、前进的分支 hash。判定集成是否最新用 `integratedSource` 或 `git merge-base --is-ancestor`，不要直接比较 PR head 和 source hash（squash 后永远不相等）。
 3. 分类并归一化为工作项：
    - **bug** → 实现者，按 bug 技能；
    - **feature/spec** → 实现者，按 feature 技能；
@@ -179,7 +198,7 @@ gh pr create --draft --base <target> --head <branch> \
 验收者在自己的 worktree 中，针对 PR head 依次运行：
 
 1. **静态检查**：`testing.commands.static`；记录命令和结果。
-2. **定向页面回归**：用真实测试数据库启动应用，从端口池分配 `10001–10010` 中的一个端口；用 `testing.browser`（默认 `ego-browser`）复现问题并验证修复；保存控制台错误和截图。
+2. **定向页面回归**（仅 `testing.pageRegression=true`）：用真实测试数据库启动应用，从配置的 `testing.portRange` 分配一个端口；用 `testing.browser`（默认 `ego-browser`）复现问题并验证修复；保存控制台错误和截图。
 3. **回归**：命中 `testing.fullRegressionPaths` 时运行 `testing.commands.regression`；否则运行 `testing.commands.targeted` 或受影响测试。项目有单次预算时拆成批次，汇总证据。
 4. **任务源特有判定**：
    - `branch-sync`：确认 PR head 包含最新 `origin/<source>` 和 `origin/<target>`；任一前进则先同步再重跑。
@@ -244,7 +263,7 @@ gh pr create --draft --base <target> --head <branch> \
 
 每条汇报包含：工作项、任务源、状态、PR 链接、门禁证据、下一步。
 
-停止条件：用户说停止；所有工作项已合并部署或已带原因暂停；缺少必要权限且用户未提供。停止时汇总已合并 PR、已部署环境、暂停项和残余风险。
+停止条件：用户说停止或授权期限届满。空队列进入 Idle Patrol；权限缺口仅暂停受影响操作并汇报。停止时汇总已合并 PR、已部署环境、暂停项和残余风险。
 
 ## 快速参考
 
@@ -293,7 +312,7 @@ gh pr create --draft --base <target> --head <branch> \
 - 不估时就开跑预计超过测试预算的回归。
 - 等其他工作项都完成才合并/部署一个已经全绿的工作项。
 - 为每个新问题另开 PR，而不是推送到同一工作项的分支。
-- 持久工作项在源更新后另开 PR，而不是更新原 PR。
+- 开放 PR 尚未合并时为同一集成轮次另开 PR；合并后有新源变更才开启新轮次。
 - 在最后一次提交之前跑门禁，或拿过期证据合并。
 - 在 source 或 target 前进后、未同步就认证门禁。
 - 用 mock 做页面回归，或用随机端口绕过固定池。

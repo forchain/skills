@@ -16,6 +16,8 @@ import json
 import sys
 from pathlib import Path
 
+from config_location import defaults_path, merge_defaults, resolve
+
 CANONICAL_ROLES = (
     "orchestrator",
     "inspector",
@@ -191,12 +193,12 @@ def validate(data: dict) -> tuple[list[str], list[str]]:
         if enabled_count == 0:
             errors.append("at least one source must be enabled")
 
-    roles = data.get("roles")
+    roles = data.get("roles", {})
     if not isinstance(roles, dict):
         errors.append("roles is required and must be an object")
     else:
         for name in CANONICAL_ROLES:
-            role = roles.get(name)
+            role = roles.get(name, {"engine": "inline"})
             if not isinstance(role, dict):
                 errors.append(f"roles.{name} (missing role)")
                 continue
@@ -228,7 +230,10 @@ def validate(data: dict) -> tuple[list[str], list[str]]:
                 f"roles.{name} ({detail} Canonical roles: {', '.join(CANONICAL_ROLES)})"
             )
 
-    if get(data, "testing.database", "real") != "real":
+    page_testing = get(data, "testing.pageRegression", True)
+    if not isinstance(page_testing, bool):
+        errors.append("testing.pageRegression must be a boolean")
+    if page_testing and get(data, "testing.database", "real") != "real":
         errors.append("testing.database must be real for page regression")
 
     port_range = get(data, "testing.portRange", [10001, 10010])
@@ -248,9 +253,9 @@ def validate(data: dict) -> tuple[list[str], list[str]]:
         errors.append("testing.commands.static is required")
     if not non_empty_string(get(data, "testing.commands.regression")):
         errors.append("testing.commands.regression is required")
-    if not non_empty_string(get(data, "testing.browser")):
+    if page_testing and not non_empty_string(get(data, "testing.browser", "ego-browser")):
         errors.append("testing.browser is required")
-    if not non_empty_string(get(data, "testing.regressionDir")):
+    if not non_empty_string(get(data, "testing.regressionDir", "tests/regression")):
         errors.append("testing.regressionDir is required")
 
     for key in ("preflight", "targeted"):
@@ -280,7 +285,7 @@ def validate(data: dict) -> tuple[list[str], list[str]]:
     if not isinstance(per_item, bool):
         errors.append("deploy.perItem must be a boolean")
 
-    deploy = get(data, "deploy.environments")
+    deploy = get(data, "deploy.environments", [])
     if deploy is None:
         errors.append(
             "deploy.environments is required; use [] only with explicit approval to skip deployment"
@@ -295,10 +300,8 @@ def validate(data: dict) -> tuple[list[str], list[str]]:
             for key in ("name", "command", "verify"):
                 if not non_empty_string(environment.get(key)):
                     errors.append(f"deploy.environments[{index}].{key} is required")
-        if not deploy:
-            warnings.append(
-                "deploy.environments is empty; the review plan must record explicit approval to skip deployment"
-            )
+        if not deploy and get(data, "deploy.skipApproved") is not True:
+            errors.append("deploy.skipApproved must be true when deployment is skipped")
 
     for key in ("maxConcurrentWorkItems", "maxAutofixAttempts", "supervisionPollMinutes"):
         value = get(data, f"guardrails.{key}", 3 if key != "supervisionPollMinutes" else 10)
@@ -319,18 +322,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("project", nargs="?", default=".", help="project root")
     parser.add_argument(
         "--workflow",
-        default="autonomous-delivery-loop",
+        default="delivery-loop",
         help="workflow name under .claude/pipelines/",
     )
     parser.add_argument("--json", action="store_true", help="print machine-readable output")
     args = parser.parse_args(argv)
 
     project = Path(args.project).resolve()
-    path = config_path(project, args.workflow)
+    path, conflicts = resolve(project, args.workflow)
     data, errors = load_config(path)
+    if conflicts:
+        data = None
+        errors = ["conflicting configurations require review: " + ", ".join(map(str, conflicts))]
     warnings: list[str] = []
     if data is not None:
-        errors, warnings = validate(data)
+        defaults_file = defaults_path(path)
+        if defaults_file.exists():
+            defaults, default_errors = load_config(defaults_file)
+            if default_errors:
+                errors.extend(default_errors)
+            else:
+                data = merge_defaults(defaults, data)
+        if not errors:
+            errors, warnings = validate(data)
     else:
         legacy = legacy_configs(project, args.workflow)
         if legacy:

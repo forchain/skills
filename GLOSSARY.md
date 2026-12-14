@@ -1,4 +1,6 @@
-# Repository History Repair
+# Skills
+
+## Repository history repair
 
 This context defines the language used by skills that audit and repair public Git and GitHub history while preserving an explicit safety boundary.
 
@@ -27,3 +29,17 @@ _Avoid_: GitHub account, active account, correct user
 **GitHub Login**:
 The authenticated GitHub principal used for GitHub operations; it is distinct from the name and email stored in Git commit objects.
 _Avoid_: Commit author, commit identity, Git user
+
+## Workflow reuse
+
+**Workflow Invariant**:
+A rule that remains necessary wherever the same workflow applies.
+_Avoid_: Current practice, project default
+
+**Project Binding**:
+A choice or fact specific to one project that can change while the workflow retains its purpose.
+_Avoid_: Universal rule, workflow invariant
+
+**Idle Patrol**:
+An active delivery loop with no work currently ready to advance. It continues watching for new work until stopped or its approved duration expires.
+_Avoid_: Completion, shutdown

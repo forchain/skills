@@ -10,7 +10,7 @@
 | `.claude/pipelines/<workflow>/state.json` | 巡检游标、分支基线、工作项、端口租约、计划哈希 | 不提交 |
 | `~/.claude/pipelines/<workflow>/defaults.json` | 跨项目默认（引擎、模型、间隔、端口池等） | 不提交 |
 
-`<workflow>` 默认 `autonomous-delivery-loop`。优先级：项目配置 > 全局默认 > 内置默认。密钥只从环境变量读取。
+`<workflow>` 默认 `delivery-loop`。优先级：项目配置 > 全局默认 > 内置默认。密钥只从环境变量读取。
 
 ## 推荐默认
 
@@ -95,6 +95,7 @@
 | `testing.database` | yes | 必须是 `real`；页面回归禁用 mock。 |
 | `testing.databaseUrlEnv` | no | 测试数据库 URL 的环境变量名，默认 `TEST_DATABASE_URL`。 |
 | `testing.browser` | yes | 页面回归工具，默认 `ego-browser`；可换 `playwright`。 |
+| `testing.pageRegression` | no | 是否需要页面回归，默认 `true`；无页面项目可明确设为 `false`。 |
 | `testing.portRange` | no | 固定端口池，默认 `[10001, 10010]`。 |
 | `testing.commands.install` | no | 新 worktree 安装/链接依赖的命令。 |
 | `testing.commands.static` | yes | lint/typecheck/build 等静态检查命令。 |
@@ -106,11 +107,11 @@
 | `testing.regressionDir` | yes | 回归用例目录，默认 `tests/regression`。 |
 | `pr.draft` | no | 首次 PR 是否草稿，默认 `true`。 |
 | `pr.deleteBranch` | no | 合并后是否删除分支，默认 `true`。 |
-| `deploy.environments` | yes | 环境数组；每项含 `name`、`command`、`verify`。空数组表示跳过部署，但计划里必须有用户明确同意。 |
+| `deploy.environments` | yes | 环境数组；每项含 `name`、`command`、`verify`。空数组表示跳过部署，须有用户明确同意并记录 `deploy.skipApproved=true`。 |
 | `deploy.perItem` | no | 默认 `true`：每个工作项合并后立即部署；`false` 表示按轮次批量部署。 |
 | `guardrails.maxConcurrentWorkItems` | no | 并发工作项上限，默认 `3`。 |
 | `guardrails.maxAutofixAttempts` | no | 同一工作项自愈尝试上限，默认 `3`。 |
-| `guardrails.confirmEachRun` | no | 每次运行前是否过计划审阅门，默认 `true`。 |
+| `guardrails.confirmEachRun` | no | 旧配置兼容字段；不得因此扩大授权，已批准且有效的范围恢复时无需重批。 |
 | `guardrails.supervisionPollMinutes` | no | 运行中角色的监督间隔，默认 `10`。 |
 
 ## 自动探测
@@ -136,11 +137,11 @@ gh auth status
 
 ## 旧配置迁移
 
-首次运行时如果新配置不存在，先探测这两个旧路径；发现后按映射表转换，把结果放进计划门让用户确认，再写入新路径。
+默认标识下先同时探测两个配置路径；仅存在一个时原地复用其配置与状态，不按目录名判断 schema。两者并存时展示差异并暂停，待用户选择，禁止静默覆盖。旧 schema 按映射预览并确认后迁移；保留全局默认、自定义标识、游标和在途工作项。
 
 | 旧位置 | 新位置 |
 | --- | --- |
-| `.claude/pipelines/delivery-loop/config.json` | `.claude/pipelines/<workflow>/config.json` |
+| `.claude/pipelines/autonomous-delivery-loop/config.json` 或早期同名配置 | 原位复用，必要时确认迁移 |
 | `workflows/<name>/roles.json` | `.claude/pipelines/<workflow>/config.json` |
 
 | 旧字段 | 新字段 |
@@ -204,7 +205,7 @@ gh auth status
       "seen": {"123": "2026-12-11T15:40:00Z"}
     },
     "issue-comments:123": {
-      "lastCommentId": "IC_kwDO...",
+      "processedCommentIds": ["IC_kwDO..."],
       "lastSeenAt": "2026-12-11T15:50:00Z"
     }
   },
@@ -240,7 +241,7 @@ gh auth status
 
 状态可以记录本轮生效的策略快照（例如 `deployPerItem`、`maxRunSeconds`、解析后的模型和树根），用于恢复和漂移检查；不要把密钥或凭证写进状态。
 
-`approvedPlanHash` 是对用户批准的计划文本做 SHA-256 的结果；计划变化时更新哈希并重新过计划审阅门。同一哈希恢复运行时不重复询问。
+`approvedPlanHash` 是对用户批准的计划文本做 SHA-256 的结果；授权范围实质变化时重新批准；同一有效授权恢复时不重复询问。还须记录身份、项目、权限、环境、风险边界与期限，核验撤销及过期。
 
 ## 漂移检查
 
