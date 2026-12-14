@@ -1,0 +1,8 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 52cfbff..a9a5391 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1 +1,3 @@
+ # Project instructions
++
++Display report amounts rounded half-up to two decimal places.

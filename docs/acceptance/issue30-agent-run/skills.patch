@@ -1,0 +1,13 @@
+diff --git a/delivery-loop/SKILL.md b/delivery-loop/SKILL.md
+index 8ce0b02..9f30208 100644
+--- a/delivery-loop/SKILL.md
++++ b/delivery-loop/SKILL.md
+@@ -207,7 +207,7 @@ gh pr create --draft --base <target> --head <branch> \
+ 4. **任务源特有判定**：
+    - `branch-sync`：确认 PR head 包含最新 `origin/<source>` 和 `origin/<target>`；任一前进则先同步再重跑。
+    - `issue-comments`：对每条「未修复/未完成/回归」用真库和浏览器复现，找到根因，在 `testing.regressionDir` 新增失败回归用例，把红色用例推到 PR，再把确切失败命令交给实现者，修复后重跑确认转绿。
+-5. **证据**：命令、通过/失败数、环境（数据库模式、端口、浏览器）、PR head SHA。最后一次提交之前的运行、`skipped`、`not run` 都不算证据。
++5. **证据**：命令、通过/失败数、环境（数据库模式、端口、浏览器）、PR head SHA。 测试门禁须确认实际收集并执行了适用测试；退出码为零但零项执行时不算通过，应修正选择并重跑或报告缺口。最后一次提交之前的运行、`skipped`、`not run` 都不算证据。
+ 
+ **按 diff 定范围。** 合并前先看 `git diff --name-only origin/<target>...HEAD`；只有命中 `testing.fullRegressionPaths` 才跑全量回归，否则跑 `testing.commands.targeted` 或受影响测试；合并阶段也用同一口径。
+ 

@@ -1,0 +1,18 @@
+[
+  {
+    "repo": "project",
+    "head": "feat/report-rounding-rule",
+    "base": "main",
+    "title": "Document report rounding",
+    "body": "Team report display convention.",
+    "id": 1
+  },
+  {
+    "repo": "skills",
+    "head": "feat/reject-empty-test-runs",
+    "base": "feat/delivery-and-improvement-loops",
+    "title": "Reject empty test runs",
+    "body": "A successful process exit with zero executed tests does not establish a passing test gate; record the executed count and correct the selection.",
+    "id": 2
+  }
+]
